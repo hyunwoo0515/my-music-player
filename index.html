@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MUSE</title>
+<title>MUSE v1.04</title>
 <style>
 :root{--bg:#f4f6fb;--panel:#fff;--text:#182033;--muted:#68738a;--line:#e4e8f0;--accent:#5b6cff;--accent2:#eef0ff;--danger:#e34b59;--shadow:0 10px 30px rgba(25,35,70,.07)}
 [data-theme="dark"]{--bg:#111522;--panel:#1b2233;--text:#edf1fb;--muted:#a7b0c4;--line:#30394e;--accent:#8994ff;--accent2:#2b3152;--danger:#ff7884;--shadow:0 10px 30px rgba(0,0,0,.2)}
@@ -80,13 +80,17 @@ input,select{width:100%;padding:12px 13px;border:1px solid var(--line);border-ra
  .mobile-view-hidden{display:none!important}.settings-backdrop{padding:10px;align-items:flex-end}.settings-dialog{width:100%;max-height:88dvh;border-radius:20px 20px 14px 14px;padding:18px}.stats-summary{gap:7px}.summary-card{padding:10px}.footer{margin-top:14px;padding:18px 12px}.api .row input{min-width:0}
 }
 @media(min-width:761px){.mobile-nav{display:none!important}}
+
+.ranking-panel{margin-top:18px;animation:settingsIn .25s ease}.ranking-list{display:flex;flex-direction:column;gap:8px;margin-top:14px}.ranking-row{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:13px;background:var(--bg)}.ranking-position{font-weight:900;font-size:16px;text-align:center;font-variant-numeric:tabular-nums}.ranking-title{font-size:13px;font-weight:800;line-height:1.35;overflow:hidden;text-overflow:ellipsis}.ranking-artist{font-size:11px;color:var(--muted);margin-top:4px}.movement{font-size:11px;font-weight:900;white-space:nowrap;padding:6px 8px;border-radius:8px;background:var(--accent2);color:var(--muted)}.movement.up{color:#159765;background:rgba(21,151,101,.1)}.movement.down{color:#d34b5b;background:rgba(211,75,91,.1)}.movement.new{color:#fff;background:#5b6cff}.ranking-meta{font-size:10px;color:var(--muted);margin-top:4px}
+@media(max-width:760px){#playerPanel #playerWrap{aspect-ratio:16/9;max-height:220px;border-radius:12px}#playerPanel{padding:12px}.ranking-row{grid-template-columns:28px minmax(0,1fr) auto;padding:9px}.ranking-title{font-size:12px}.mobile-nav{grid-template-columns:repeat(5,1fr)}.mobile-nav button{font-size:10px;padding:7px 1px}.mobile-nav button span:first-child{font-size:16px}}
+
 </style>
 </head>
 <body>
 <div class="wrap">
 <header>
  <div><h1>♫ MUSE</h1><div class="sub">나만의 음악 플레이어</div></div>
- <div class="header-actions"><button class="ghost" id="themeToggle" type="button" aria-label="라이트/다크 모드 전환">🌙 다크 모드</button><button class="ghost" id="settingsOpen" type="button">⚙ 설정</button><button class="ghost" id="chartToggle" aria-expanded="false">MY MUSIC 열기</button></div>
+ <div class="header-actions"><button class="ghost" id="themeToggle" type="button" aria-label="라이트/다크 모드 전환">🌙 다크 모드</button><button class="ghost" id="settingsOpen" type="button">⚙ 설정</button><button class="ghost" id="rankingToggle" type="button">TOP 50</button><button class="ghost" id="chartToggle" aria-expanded="false">MY MUSIC 열기</button></div>
 </header>
 <div class="grid">
  <main>
@@ -123,6 +127,11 @@ input,select{width:100%;padding:12px 13px;border:1px solid var(--line);border-ra
    <div class="note">목록별로 노래가 저장됩니다. 기존에 저장해 둔 노래도 기본 플레이리스트로 가져옵니다.</div>
    <div id="playlist" class="playlist"><div class="empty">아직 추가한 곡이 없어요.</div></div>
   </section>
+  <section class="panel" id="recentPanel">
+   <div class="section-head"><h2>최근 재생</h2><button class="ghost" id="clearRecentBtn" type="button">기록 비우기</button></div>
+   <div class="note">최근 재생한 곡을 시간순으로 표시합니다.</div>
+   <div id="recentList" class="playlist"><div class="empty">아직 재생한 곡이 없어요.</div></div>
+  </section>
   <section class="panel" id="queuePanel">
    <div class="section-head"><h2>재생 대기열</h2><button class="ghost" id="clearQueueBtn">비우기</button></div>
    <div class="note">대기열의 노래가 현재 곡 다음부터 재생됩니다.</div>
@@ -141,6 +150,12 @@ input,select{width:100%;padding:12px 13px;border:1px solid var(--line);border-ra
   <div class="stats-footnote">집계 기준 · 30초 이상 재생 시 1회 인정 · 일시정지 시간 제외 · 동일 곡 재재생 시 추가 집계</div>
  </section>
 </div>
+<section id="rankingPanel" class="panel ranking-panel" hidden aria-live="polite">
+ <div class="section-head"><div><h2>♫ MUSE KOREA TOP 50</h2><div class="note">7일 조회수 증가량 70% + 30일 조회수 증가량 30%</div></div><div class="small-actions"><button class="ghost" id="refreshRankingBtn" type="button">새로고침</button><button class="ghost" id="rankingClose" type="button">닫기</button></div></div>
+ <div class="note" id="rankingStatus">차트 데이터를 불러오는 중...</div>
+ <div id="rankingList" class="ranking-list"><div class="empty">차트 데이터를 불러오는 중...</div></div>
+ <div class="note">MUSE 자체 참고 차트이며 공식 YouTube Music·Melon 차트가 아닙니다. 후보 수집 범위와 공식 업로더 판별에는 한계가 있습니다.</div>
+</section>
 <div class="settings-backdrop" id="settingsBackdrop" aria-hidden="true">
  <section class="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
   <div class="settings-head"><h2 id="settingsTitle">⚙ 설정</h2><button class="ghost" id="settingsClose" type="button" aria-label="설정 닫기">✕</button></div>
@@ -159,14 +174,19 @@ input,select{width:100%;padding:12px 13px;border:1px solid var(--line);border-ra
    </div>
   </div>
   <div class="settings-section">
+   <div class="settings-label">데이터 백업 및 복원</div>
+   <div class="small-actions"><button id="backupExportBtn" type="button">백업 파일 저장</button><button class="secondary" id="backupImportBtn" type="button">백업 복원</button><input id="backupFileInput" type="file" accept="application/json,.json" hidden></div>
+   <div class="note">플레이리스트, 재생 대기열, MY MUSIC 기록, 최근 재생 기록과 일부 설정을 JSON 파일로 저장합니다. 복원하면 현재 데이터가 백업 파일의 내용으로 교체됩니다.</div>
+  </div>
+  <div class="settings-section">
    <div class="settings-label">YouTube API 사용량 (예상)</div>
    <div class="stats-summary">
     <div class="summary-card"><div class="summary-label">오늘 예상 사용량</div><div class="summary-value" id="quotaUsed">0</div></div>
-    <div class="summary-card"><div class="summary-label">예상 잔여량</div><div class="summary-value" id="quotaRemaining">10,000</div></div>
+    <div class="summary-card"><div class="summary-label">예상 잔여량</div><div class="summary-value" id="quotaRemaining">100</div></div>
    </div>
    <div class="progress-line"><div class="progress-fill" id="quotaProgress" style="width:0%"></div></div>
    <div class="note" id="quotaDetails">검색 요청 기록을 바탕으로 계산합니다.</div>
-   <div class="note">YouTube 검색(search.list)은 요청 1회당 100 units로 계산합니다. 캐시 검색은 차감하지 않습니다. 기준 할당량은 10,000 units이며, 태평양 시간(PT) 자정에 날짜가 바뀌면 카운터를 초기화합니다.</div>
+   <div class="note">YouTube 검색(search.list)은 별도 Search Queries 할당량을 사용하며 요청 1회당 1 unit로 추정합니다. 기본 기준은 하루 100회이며 캐시 검색은 차감하지 않습니다. 태평양 시간(PT) 자정에 카운터를 초기화합니다.</div>
    <div class="note">이 수치는 이 브라우저에서 기록한 예상치입니다. 다른 이용자의 사용량, Google Cloud 프로젝트의 다른 API 호출, 실제 쿼터 반영 상황은 포함하지 않으므로 공식 잔여량과 다를 수 있습니다.</div>
   </div>
  </section>
@@ -174,7 +194,7 @@ input,select{width:100%;padding:12px 13px;border:1px solid var(--line);border-ra
 <footer class="footer">
  <div class="footer-brand">♫ MUSE</div>
  <div class="footer-tagline">Your music, your moment.</div>
- <div class="footer-meta">Version 1.03<br>© 2026 MUSE. All rights reserved.<br>Powered by YouTube<br><span class="footer-made">Made by KHW</span><br><span>YouTube 콘텐츠는 YouTube 플레이어에서 재생됩니다. 인터넷 연결이 필요합니다.</span></div>
+ <div class="footer-meta">Version 1.04<br>© 2026 MUSE. All rights reserved.<br>Powered by YouTube<br><span class="footer-made">Made by KHW</span><br><span>YouTube 콘텐츠는 YouTube 플레이어에서 재생됩니다. 인터넷 연결이 필요합니다.</span></div>
 </footer>
 </div>
 <nav class="mobile-nav" id="mobileNav" aria-label="모바일 메뉴">
@@ -182,6 +202,7 @@ input,select{width:100%;padding:12px 13px;border:1px solid var(--line);border-ra
  <button type="button" data-mobile-view="library"><span>♫</span><span>보관함</span></button>
  <button type="button" data-mobile-view="queue"><span>☷</span><span>대기열</span></button>
  <button type="button" data-mobile-view="stats"><span>▥</span><span>MY MUSIC</span></button>
+ <button type="button" data-mobile-view="ranking"><span>♬</span><span>차트</span></button>
 </nav>
 <script>
 const $ = id => document.getElementById(id);
@@ -199,6 +220,9 @@ let currentSong=null,player=null,playerReady=false,shuffled=false,repeat=false,q
 let playbackMode=load(STORAGE.mode,null)||(load(STORAGE.video,true)===false?'music':'video');
 let chartOpen=false;
 let playStats=load(STORAGE.stats,{tracks:{}});
+const RECENT_KEY='muse_recent_playback_v1';
+let recentPlayback=load(RECENT_KEY,[]);if(!Array.isArray(recentPlayback))recentPlayback=[];
+let rankingOpen=false;
 if(!playStats||typeof playStats!=='object'||!playStats.tracks)playStats={tracks:{}};
 let listenSession={videoId:null,seconds:0,lastTick:0,counted:false};
 let lastPlayerState=-1;
@@ -269,6 +293,19 @@ function editTrackArtist(id){
  if(next===null)return;const value=next.trim();if(!value){alert('아티스트명을 입력해 주세요.');return}
  t.artist=value;t.artistManual=true;saveStats();renderStats();
 }
+function renderRecent(){
+ const el=$('recentList');if(!el)return;
+ if(!recentPlayback.length){el.innerHTML='<div class="empty">아직 재생한 곡이 없어요.</div>';return}
+ el.innerHTML=recentPlayback.slice(0,30).map((s,i)=>`<div class="item"><img class="thumb" src="https://i.ytimg.com/vi/${encodeURIComponent(s.id)}/mqdefault.jpg" alt=""><div class="info"><div class="title">${esc(s.title)}</div><div class="meta">${new Date(s.playedAt).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</div></div><button class="secondary" data-recent-play="${i}">재생</button></div>`).join('');
+ el.querySelectorAll('[data-recent-play]').forEach(b=>b.onclick=()=>{const s=recentPlayback[Number(b.dataset.recentPlay)];if(s)playSong(s)});
+}
+function recordRecent(song){
+ if(!song?.id)return;recentPlayback.unshift({id:song.id,title:song.title||'제목 없음',channel:song.channel||'',playedAt:new Date().toISOString()});
+ recentPlayback=recentPlayback.slice(0,50);save(RECENT_KEY,recentPlayback);renderRecent();
+}
+$('clearRecentBtn').onclick=()=>{if(confirm('최근 재생 기록을 모두 비울까요?')){recentPlayback=[];save(RECENT_KEY,recentPlayback);renderRecent()}};
+renderRecent();
+
 function renderStats(){
  const tracks=Object.values(playStats.tracks||{}).filter(x=>x&&x.count>0).sort((a,b)=>b.count-a.count);
  let changed=false;tracks.forEach(t=>{if(!t.artistManual){const guessed=artistFor(t);if(guessed&&guessed!==t.artist){t.artist=guessed;changed=true}}});if(changed)saveStats();
@@ -333,8 +370,8 @@ const SEARCH_CACHE_KEY='muse_search_cache_v1';
 const SEARCH_CACHE_TTL=30*60*1000; // 30분
 const SEARCH_CACHE_LIMIT=50;
 const QUOTA_KEY='muse_api_quota_estimate_v1';
-const QUOTA_DAILY_LIMIT=10000;
-const SEARCH_LIST_COST=100;
+const QUOTA_DAILY_LIMIT=100;
+const SEARCH_LIST_COST=1;
 function pacificDateKey(date=new Date()){
  return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).format(date);
 }
@@ -352,13 +389,28 @@ function renderQuota(){
  if($('quotaProgress'))$('quotaProgress').style.width=pct+'%';
  if($('quotaDetails'))$('quotaDetails').textContent=`PT 기준 날짜 ${q.day} · 검색 API 요청 ${q.requests.toLocaleString('ko-KR')}회 · 매일 00:00 PT 초기화`;
 }
+async function loadRanking(){
+ const status=$('rankingStatus'),list=$('rankingList');status.textContent='차트 데이터를 확인하고 있어요...';list.innerHTML='<div class="empty">불러오는 중...</div>';
+ try{
+  const res=await fetch('./chart.json?ts='+Date.now(),{cache:'no-store'});if(!res.ok)throw new Error('차트 파일을 불러오지 못했어요.');
+  const data=await res.json();
+  const updated=data.updatedAt?new Date(data.updatedAt).toLocaleString('ko-KR'):'업데이트 정보 없음';
+  if(data.status!=='ready'||!Array.isArray(data.items)||!data.items.length){status.textContent=`데이터 수집 중 · 후보 ${data.candidateCount??0}개 · 마지막 수집 ${updated}`;list.innerHTML='<div class="empty">7일·30일 데이터가 충분히 쌓이면 TOP 50이 표시됩니다.</div>';return}
+  status.textContent=`${data.chartName||'MUSE TOP 50'} · ${updated} 업데이트 · ${data.chartCount||data.items.length}곡`;
+  list.innerHTML=data.items.slice(0,50).map(item=>{const movement=item.movement||'—',cls=movement==='NEW'?'new':String(movement).startsWith('▲')?'up':String(movement).startsWith('▼')?'down':'';return `<div class="ranking-row"><div class="ranking-position">${Number(item.rank)||'—'}</div><div><div class="ranking-title">${esc(item.title)}</div><div class="ranking-artist">${esc(item.channelTitle||item.channel||'YouTube')} · 7일 +${Number(item.views7d||0).toLocaleString('ko-KR')}회</div></div><div class="movement ${cls}">${esc(movement)}</div></div>`}).join('');
+ }catch(e){status.textContent=e.message;list.innerHTML='<div class="empty">chart.json이 사이트 저장소 루트에 있는지 확인해 주세요.</div>'}
+}
+function setRankingOpen(open){rankingOpen=!!open;$('rankingPanel').hidden=!rankingOpen;$('rankingToggle').setAttribute('aria-expanded',String(rankingOpen));if(rankingOpen){$('rankingToggle').textContent='차트 닫기';loadRanking();$('rankingPanel').scrollIntoView({behavior:'smooth',block:'start'})}else $('rankingToggle').textContent='TOP 50'}
+$('rankingToggle').onclick=()=>setRankingOpen(!rankingOpen);$('rankingClose').onclick=()=>setRankingOpen(false);$('refreshRankingBtn').onclick=loadRanking;
+
 function setMobileView(view){
  if(!window.matchMedia('(max-width: 760px)').matches)return;
- const groups={home:['playerPanel','searchPanel'],library:['playlistPanel'],queue:['queuePanel'],stats:['chartPanel']};
+ const groups={home:['playerPanel','searchPanel'],library:['playlistPanel','recentPanel'],queue:['queuePanel'],stats:['chartPanel'],ranking:['rankingPanel']};
  Object.keys(groups).forEach(k=>groups[k].forEach(id=>$(id)?.classList.toggle('mobile-view-hidden',k!==view)));
- if(view==='stats'){setChartOpen(true)}else if(chartOpen){setChartOpen(false)}
+ if(view==='stats'){setChartOpen(true);setRankingOpen(false)}else if(chartOpen){setChartOpen(false)}
+ if(view==='ranking'){setRankingOpen(true)}else if(rankingOpen){setRankingOpen(false)}
  document.querySelectorAll('[data-mobile-view]').forEach(b=>b.classList.toggle('active',b.dataset.mobileView===view));
- window.scrollTo({top:0,behavior:'smooth'});
+ if(view!=='ranking')window.scrollTo({top:0,behavior:'smooth'});
 }
 document.querySelectorAll('[data-mobile-view]').forEach(b=>b.addEventListener('click',()=>setMobileView(b.dataset.mobileView)));
 // 모바일 브라우저는 주소창이 접히거나 펼쳐질 때도 resize 이벤트를 발생시킨다.
@@ -421,7 +473,7 @@ $('renamePlaylistBtn').onclick=()=>{const p=activePlaylist(),name=prompt('새 �
 $('deletePlaylistBtn').onclick=()=>{if(playlists.length===1){alert('마지막 플레이리스트는 삭제할 수 없어요.');return}if(!confirm(`"${activePlaylist().name}" 목록을 삭제할까요?`))return;playlists=playlists.filter(p=>p.id!==activePlaylistId);activePlaylistId=playlists[0].id;persistPlaylists();renderPlaylistSelect();renderPlaylist()};
 $('clearBtn').onclick=()=>{if(confirm('현재 플레이리스트의 노래를 모두 삭제할까요?')){activePlaylist().songs=[];persistPlaylists();renderPlaylist();}};
 function playSong(s){
- currentSong=s;queueMode=false;lastPlayerState=-1;resetListenSession();$('nowTitle').textContent=s.title;;renderPlaylist();
+ currentSong=s;recordRecent(s);queueMode=false;lastPlayerState=-1;resetListenSession();$('nowTitle').textContent=s.title;;renderPlaylist();
  if(playerReady){player.loadVideoById(s.id);$('playerStatus').textContent='재생 중'}else $('playerStatus').textContent='유튜브 플레이어를 준비하고 있어요. 잠시 후 다시 눌러 주세요.';
 }
 function playIndex(i){const list=activePlaylist().songs;if(i<0||i>=list.length)return;playSong(list[i])}
@@ -457,6 +509,21 @@ window.onYouTubeIframeAPIReady=function(){player=new YT.Player('player',{width:'
 }})};
 const tag=document.createElement('script');tag.src='https://www.youtube.com/iframe_api';document.head.appendChild(tag);
 renderPlaylistSelect();renderPlaylist();renderQueue();;
+function exportBackup(){
+ const payload={format:'MUSE_BACKUP',version:1,createdAt:new Date().toISOString(),playlists,queue,playStats,recentPlayback,theme:localStorage.getItem(STORAGE.theme)||'light',playbackMode};
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='MUSE-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+}
+$('backupExportBtn').onclick=exportBackup;
+$('backupImportBtn').onclick=()=>$('backupFileInput').click();
+$('backupFileInput').onchange=async e=>{
+ const file=e.target.files?.[0];if(!file)return;
+ try{const data=JSON.parse(await file.text());if(data.format!=='MUSE_BACKUP'||!Array.isArray(data.playlists)||!data.playStats||typeof data.playStats!=='object')throw new Error('MUSE 백업 파일 형식이 아니에요.');
+  if(!confirm('현재 플레이리스트와 MY MUSIC 데이터가 백업 파일 내용으로 교체됩니다. 계속할까요?'))return;
+  playlists=data.playlists.filter(p=>p&&Array.isArray(p.songs));if(!playlists.length)throw new Error('복원할 플레이리스트가 없어요.');activePlaylistId=playlists[0].id;songs=activePlaylist().songs;queue=Array.isArray(data.queue)?data.queue:[];playStats=data.playStats;recentPlayback=Array.isArray(data.recentPlayback)?data.recentPlayback:[];
+  persistPlaylists();save(STORAGE.queue,queue);save(STORAGE.stats,playStats);save(RECENT_KEY,recentPlayback);if(data.theme)applyTheme(data.theme);if(data.playbackMode)setPlaybackMode(data.playbackMode);
+  renderPlaylistSelect();renderPlaylist();renderQueue();renderStats();renderRecent();alert('백업 데이터를 복원했어요.');
+ }catch(err){alert('복원 실패: '+err.message)}finally{e.target.value=''}
+};
 setInterval(()=>{updateProgress();tickListening()},1000);setInterval(renderQuota,60000);
 </script>
 </body>
