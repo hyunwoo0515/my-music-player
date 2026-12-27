@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Music Player</title>
+<style>
+:root{--bg:#f4f6fb;--panel:#fff;--text:#182033;--muted:#68738a;--line:#e4e8f0;--accent:#5b6cff;--accent2:#eef0ff;--danger:#e34b59;--shadow:0 10px 30px rgba(25,35,70,.07)}
+[data-theme="dark"]{--bg:#111522;--panel:#1b2233;--text:#edf1fb;--muted:#a7b0c4;--line:#30394e;--accent:#8994ff;--accent2:#2b3152;--danger:#ff7884;--shadow:0 10px 30px rgba(0,0,0,.2)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,"Noto Sans KR",sans-serif;transition:.2s;padding-bottom:105px}
+.wrap{max-width:1050px;margin:0 auto;padding:28px 18px 50px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}.header-actions{display:flex;gap:8px;flex-wrap:wrap}
+h1{font-size:27px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:6px}
+button,input,select{font:inherit}button{border:0;border-radius:11px;padding:10px 14px;background:var(--accent);color:white;cursor:pointer;font-weight:700}button:disabled{opacity:.5;cursor:not-allowed}
+button.secondary{background:var(--accent2);color:var(--text)}button.ghost{background:transparent;color:var(--muted);border:1px solid var(--line)}button.danger{background:transparent;color:var(--danger);border:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:1.05fr .95fr;gap:18px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:var(--shadow);min-width:0;margin-bottom:18px}
+h2{font-size:18px;margin:0 0 15px}.row{display:flex;gap:9px}.row input,.row select{flex:1;min-width:0}
+input,select{width:100%;padding:12px 13px;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--text);outline:none}input:focus,select:focus{border-color:var(--accent)}
+.note{font-size:12px;color:var(--muted);line-height:1.55;margin-top:9px}
+#playerWrap{width:100%;aspect-ratio:16/9;background:#090b12;border-radius:13px;overflow:hidden;margin-bottom:14px;transition:.2s}
+#player{width:100%;height:100%}#player iframe{width:100%;height:100%;border:0}
+#playerWrap.video-hidden{position:absolute;width:1px;height:1px;left:-10000px;top:0;opacity:0;pointer-events:none;margin:0}
+.now{font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:12px}
+.controls{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}.controls button{min-width:45px}.controls .main{font-size:16px;padding:12px 19px}
+.status{font-size:12px;color:var(--muted);min-height:18px;margin-top:10px}
+.results,.playlist,.queue-list{display:flex;flex-direction:column;gap:9px;margin-top:14px}
+.item{display:flex;align-items:center;gap:11px;padding:9px;border:1px solid var(--line);border-radius:12px;min-width:0}
+.thumb{width:92px;height:52px;object-fit:cover;border-radius:7px;background:var(--bg);flex-shrink:0}
+.info{min-width:0;flex:1}.title{font-size:13px;font-weight:700;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.meta{font-size:11px;color:var(--muted);margin-top:4px}
+.item button{padding:8px 10px;font-size:12px;white-space:nowrap}
+.empty{color:var(--muted);font-size:13px;text-align:center;padding:22px 8px;border:1px dashed var(--line);border-radius:12px}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.section-head h2{margin:0}
+.api{margin-top:18px}.api summary{cursor:pointer;font-weight:700;font-size:14px}.api .api-inner{margin-top:13px}
+.footer{color:var(--muted);font-size:11px;text-align:center;margin-top:22px}
+.small-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}.small-actions button{font-size:12px;padding:8px 10px}
+.progress-line{height:5px;background:var(--line);border-radius:99px;overflow:hidden;margin:8px 0}.progress-fill{height:100%;width:0;background:var(--accent);transition:width .25s linear}
+.time-row{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+.video-tools{display:flex;justify-content:flex-end;margin-bottom:10px}
+.mini-player{position:fixed;z-index:50;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);box-shadow:0 -8px 28px rgba(0,0,0,.12);padding:10px max(14px,calc((100vw - 1010px)/2));display:none}
+.mini-player.visible{display:block}
+.mini-inner{display:flex;align-items:center;gap:12px;max-width:1050px;margin:auto}
+.mini-info{min-width:0;flex:1}.mini-title{font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini-sub{font-size:11px;color:var(--muted);margin-top:3px}
+.mini-controls{display:flex;align-items:center;gap:6px}.mini-controls button{padding:8px 10px;min-width:38px}
+.mini-progress{flex:1;min-width:100px;max-width:220px}
+.mini-hide{font-size:11px;padding:7px 9px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}.wrap{padding:20px 12px 35px}h1{font-size:23px}.panel{padding:16px}.mini-inner{gap:7px}.mini-progress{display:none}.mini-controls button{padding:8px;min-width:34px}.mini-sub{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+ <div><h1>🎵 My Music Player</h1><div class="sub">나만의 유튜브 음악 플레이리스트</div></div>
+ <div class="header-actions"><button class="ghost" id="miniToggle">미니 플레이어 숨기기</button><button class="secondary" id="themeBtn">🌙 다크 모드</button></div>
+</header>
+<div class="grid">
+ <main>
+  <section class="panel">
+   <h2>지금 재생 중</h2>
+   <div class="video-tools"><button class="ghost" id="videoToggle">🎬 영상 숨기기</button></div>
+   <div id="playerWrap"><div id="player"></div></div>
+   <div class="now" id="nowTitle">재생할 곡을 선택해 주세요</div>
+   <div id="mainProgress" class="progress-line"><div id="mainProgressFill" class="progress-fill"></div></div>
+   <div class="time-row" id="mainTime"><span id="mainCurrent">0:00</span><span id="mainDuration">0:00</span></div>
+   <div class="controls">
+    <button class="secondary" id="shuffleBtn" title="셔플">🔀</button>
+    <button class="secondary" id="prevBtn" title="이전 곡">⏮</button>
+    <button class="main" id="playBtn">▶ 재생</button>
+    <button class="secondary" id="nextBtn" title="다음 곡">⏭</button>
+    <button class="secondary" id="repeatBtn" title="반복">🔁</button>
+   </div>
+   <div class="status" id="playerStatus">유튜브 플레이어가 준비되면 재생할 수 있어요.</div>
+  </section>
+  <section class="panel api">
+   <h2>유튜브에서 노래 검색</h2>
+   <div class="row"><input id="searchInput" placeholder="노래 제목이나 가수 입력" autocomplete="off"><button id="searchBtn">검색</button></div>
+   <div class="note">YouTube Data API v3 키가 필요합니다. 키는 이 브라우저에만 저장됩니다.</div>
+   <div id="searchStatus" class="status"></div>
+   <div id="results" class="results"><div class="empty">검색어를 입력해 노래를 찾아보세요.</div></div>
+  </section>
+ </main>
+ <aside>
+  <section class="panel">
+   <div class="section-head"><h2>내 플레이리스트</h2><button class="danger" id="clearBtn">목록 비우기</button></div>
+   <div class="row" style="margin-top:12px"><select id="playlistSelect" aria-label="플레이리스트 선택"></select><button class="secondary" id="newPlaylistBtn">＋ 새 목록</button></div>
+   <div class="small-actions"><button class="ghost" id="renamePlaylistBtn">이름 변경</button><button class="danger" id="deletePlaylistBtn">목록 삭제</button></div>
+   <div class="note">목록별로 노래가 저장됩니다. 기존에 저장해 둔 노래도 기본 플레이리스트로 가져옵니다.</div>
+   <div id="playlist" class="playlist"><div class="empty">아직 추가한 곡이 없어요.</div></div>
+  </section>
+  <section class="panel">
+   <div class="section-head"><h2>재생 대기열</h2><button class="ghost" id="clearQueueBtn">비우기</button></div>
+   <div class="note">대기열의 노래가 현재 곡 다음부터 재생됩니다.</div>
+   <div id="queueList" class="queue-list"><div class="empty">대기 중인 곡이 없어요.</div></div>
+  </section>
+  <section class="panel api">
+   <details>
+    <summary>⚙ API 키 설정</summary>
+    <div class="api-inner">
+     <input id="apiKeyInput" type="password" placeholder="YouTube Data API v3 키 입력">
+     <div class="row" style="margin-top:9px"><button id="saveKeyBtn">키 저장</button><button class="ghost" id="showKeyBtn">표시</button></div>
+     <div class="note">API 키는 다른 사람에게 공유하지 마세요. GitHub Pages에 공개하는 사이트라면 Google Cloud에서 HTTP 리퍼러 제한을 설정하는 것이 안전합니다. 검색이 안 되면 API 키 제한과 등록된 사이트 주소를 확인하세요.</div>
+     <div id="keyStatus" class="status"></div>
+    </div>
+   </details>
+  </section>
+ </aside>
+</div>
+<div class="footer">YouTube 콘텐츠는 YouTube 플레이어에서 재생됩니다. 인터넷 연결이 필요합니다.</div>
+</div>
+<div id="miniPlayer" class="mini-player">
+ <div class="mini-inner">
+  <div class="mini-info"><div class="mini-title" id="miniTitle">재생할 곡을 선택해 주세요</div><div class="mini-sub" id="miniSub">My Music Player</div></div>
+  <div class="mini-progress"><div class="progress-line"><div id="miniProgressFill" class="progress-fill"></div></div><div class="time-row"><span id="miniCurrent">0:00</span><span id="miniDuration">0:00</span></div></div>
+  <div class="mini-controls"><button class="secondary" id="miniPrev">⏮</button><button id="miniPlay">▶</button><button class="secondary" id="miniNext">⏭</button></div>
+  <button class="ghost mini-hide" id="miniHide">숨기기</button>
+ </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const STORAGE={list:'mmp_playlist_v3',key:'mmp_api_key_v3',theme:'mmp_theme_v3',playlists:'mmp_playlists_v1',queue:'mmp_queue_v1',video:'mmp_video_visible_v1',mini:'mmp_mini_visible_v1'};
+function load(key,fallback){try{const v=localStorage.getItem(key);return v?JSON.parse(v):fallback}catch(e){return fallback}}
+function save(key,value){localStorage.setItem(key,JSON.stringify(value))}
+function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+let oldSongs=load(STORAGE.list,[]);
+let playlists=load(STORAGE.playlists,null);
+if(!Array.isArray(playlists)||!playlists.length){playlists=[{id:'default',name:'내 플레이리스트',songs:Array.isArray(oldSongs)?oldSongs:[]}];save(STORAGE.playlists,playlists)}
+let activePlaylistId=playlists[0].id;
+let songs=playlists[0].songs;
+let queue=load(STORAGE.queue,[]);
+let currentSong=null,player=null,playerReady=false,shuffled=false,repeat=false,queueMode=false;
+let videoVisible=load(STORAGE.video,true)!==false,miniVisible=load(STORAGE.mini,true)!==false;
+function activePlaylist(){return playlists.find(p=>p.id===activePlaylistId)||playlists[0]}
+function persistPlaylists(){save(STORAGE.playlists,playlists);save(STORAGE.list,activePlaylist().songs)}
+function applyTheme(theme){document.documentElement.dataset.theme=theme;$('themeBtn').textContent=theme==='dark'?'☀️ 라이트 모드':'🌙 다크 모드';localStorage.setItem(STORAGE.theme,theme)}
+$('themeBtn').onclick=()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
+applyTheme(localStorage.getItem(STORAGE.theme)||'light');
+function formatTime(sec){if(!Number.isFinite(sec)||sec<0)return '0:00';sec=Math.floor(sec);return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')}
+function updateProgress(){
+ if(!playerReady||!player||!currentSong)return;
+ try{const d=player.getDuration()||0,t=player.getCurrentTime()||0,p=d?Math.min(100,t/d*100):0;
+  $('mainProgressFill').style.width=p+'%';$('miniProgressFill').style.width=p+'%';
+  $('mainCurrent').textContent=$('miniCurrent').textContent=formatTime(t);
+  $('mainDuration').textContent=$('miniDuration').textContent=formatTime(d);
+ }catch(e){}
+}
+function setVideoVisible(v){videoVisible=v;save(STORAGE.video,v);$('playerWrap').classList.toggle('video-hidden',!v);$('videoToggle').textContent=v?'🎬 영상 숨기기':'🎵 영상 보기'}
+$('videoToggle').onclick=()=>setVideoVisible(!videoVisible);setVideoVisible(videoVisible);
+function setMiniVisible(v){miniVisible=v;save(STORAGE.mini,v);$('miniPlayer').classList.toggle('visible',v&&!!currentSong);$('miniToggle').textContent=v?'미니 플레이어 숨기기':'미니 플레이어 보이기'}
+$('miniHide').onclick=()=>setMiniVisible(false);$('miniToggle').onclick=()=>setMiniVisible(!miniVisible);
+function refreshMini(){if(!currentSong){$('miniTitle').textContent='재생할 곡을 선택해 주세요';$('miniSub').textContent='My Music Player';setMiniVisible(false);return}
+ $('miniTitle').textContent=currentSong.title;$('miniSub').textContent='지금 재생 중';setMiniVisible(miniVisible)}
+function renderPlaylistSelect(){
+ $('playlistSelect').innerHTML=playlists.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+ $('playlistSelect').value=activePlaylistId;
+}
+function renderPlaylist(){
+ const el=$('playlist'),list=activePlaylist().songs;
+ if(!list.length){el.innerHTML='<div class="empty">이 플레이리스트는 비어 있어요.</div>';return}
+ el.innerHTML=list.map((s,i)=>`<div class="item"><img class="thumb" src="https://i.ytimg.com/vi/${encodeURIComponent(s.id)}/mqdefault.jpg" alt=""><div class="info"><div class="title">${esc(s.title)}</div><div class="meta">${currentSong?.id===s.id?'▶ 재생 중':'YouTube'}</div></div><button class="secondary" data-play="${i}">재생</button><button class="ghost" data-queue="${i}">대기열＋</button><button class="danger" data-remove="${i}">삭제</button></div>`).join('');
+ el.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>playSong(list[Number(b.dataset.play)]));
+ el.querySelectorAll('[data-queue]').forEach(b=>b.onclick=()=>addQueue(list[Number(b.dataset.queue)]));
+ el.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.remove),removed=list[i];list.splice(i,1);if(currentSong?.id===removed.id){currentSong=null;$('nowTitle').textContent='재생할 곡을 선택해 주세요';if(playerReady)player.stopVideo();refreshMini()}persistPlaylists();renderPlaylist()});
+}
+function renderQueue(){
+ const el=$('queueList');if(!queue.length){el.innerHTML='<div class="empty">대기 중인 곡이 없어요.</div>';return}
+ el.innerHTML=queue.map((s,i)=>`<div class="item"><img class="thumb" src="https://i.ytimg.com/vi/${encodeURIComponent(s.id)}/mqdefault.jpg" alt=""><div class="info"><div class="title">${esc(s.title)}</div><div class="meta">대기열 ${i+1}</div></div><button class="secondary" data-qplay="${i}">재생</button><button class="ghost" data-up="${i}" ${i===0?'disabled':''}>↑</button><button class="ghost" data-down="${i}" ${i===queue.length-1?'disabled':''}>↓</button><button class="danger" data-qremove="${i}">삭제</button></div>`).join('');
+ el.querySelectorAll('[data-qplay]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.qplay),s=queue.splice(i,1)[0];save(STORAGE.queue,queue);renderQueue();queueMode=true;playSong(s)});
+ el.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>moveQueue(Number(b.dataset.up),-1));
+ el.querySelectorAll('[data-down]').forEach(b=>b.onclick=()=>moveQueue(Number(b.dataset.down),1));
+ el.querySelectorAll('[data-qremove]').forEach(b=>b.onclick=()=>{queue.splice(Number(b.dataset.qremove),1);save(STORAGE.queue,queue);renderQueue()});
+}
+function moveQueue(i,delta){const j=i+delta;if(j<0||j>=queue.length)return;[queue[i],queue[j]]=[queue[j],queue[i]];save(STORAGE.queue,queue);renderQueue()}
+function addQueue(s){queue.push(s);save(STORAGE.queue,queue);renderQueue();$('playerStatus').textContent='재생 대기열에 추가했어요.'}
+$('clearQueueBtn').onclick=()=>{queue=[];save(STORAGE.queue,queue);renderQueue()};
+function addSong(s){const list=activePlaylist().songs;if(list.some(x=>x.id===s.id)){$('searchStatus').textContent='이미 이 플레이리스트에 있는 곡이에요.';return}list.push(s);persistPlaylists();renderPlaylist();$('searchStatus').textContent='현재 플레이리스트에 추가했어요!'}
+function renderResults(items){
+ const el=$('results');if(!items.length){el.innerHTML='<div class="empty">검색 결과가 없어요.</div>';return}
+ el.innerHTML=items.map((s,i)=>`<div class="item"><img class="thumb" src="https://i.ytimg.com/vi/${encodeURIComponent(s.id)}/mqdefault.jpg" alt=""><div class="info"><div class="title">${esc(s.title)}</div><div class="meta">${esc(s.channel)}</div></div><button data-add="${i}">＋ 추가</button><button class="secondary" data-addqueue="${i}">대기열＋</button></div>`).join('');
+ el.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>addSong(items[Number(b.dataset.add)]));
+ el.querySelectorAll('[data-addqueue]').forEach(b=>b.onclick=()=>addQueue(items[Number(b.dataset.add)]));
+}
+async function search(){
+ const q=$('searchInput').value.trim(),key=localStorage.getItem(STORAGE.key);
+ if(!q){$('searchStatus').textContent='검색어를 입력해 주세요.';return}
+ if(!key){$('searchStatus').textContent='먼저 ⚙ API 키 설정에서 API 키를 저장해 주세요.';return}
+ $('searchBtn').disabled=true;$('searchStatus').textContent='검색 중...';$('results').innerHTML='';
+ try{const url=new URL('https://www.googleapis.com/youtube/v3/search');url.search=new URLSearchParams({part:'snippet',q,type:'video',maxResults:'10',key}).toString();
+  const res=await fetch(url.toString()),data=await res.json();if(!res.ok){const reason=data?.error?.errors?.[0]?.reason||data?.error?.status||'unknown';throw new Error(`${res.status} ${reason}: ${data?.error?.message||'알 수 없는 오류'}`)}
+  const items=(data.items||[]).filter(x=>x.id?.videoId).map(x=>({id:x.id.videoId,title:x.snippet?.title||'제목 없음',channel:x.snippet?.channelTitle||''}));
+  renderResults(items);$('searchStatus').textContent=`검색 결과 ${items.length}개`;
+ }catch(e){$('searchStatus').textContent='검색 실패: '+e.message;$('results').innerHTML='<div class="empty">API 키, YouTube Data API v3 활성화 및 키 제한 설정을 확인해 주세요.</div>'}
+ finally{$('searchBtn').disabled=false}
+}
+$('searchBtn').onclick=search;$('searchInput').addEventListener('keydown',e=>{if(e.key==='Enter')search()});
+$('saveKeyBtn').onclick=()=>{const k=$('apiKeyInput').value.trim();if(!k){$('keyStatus').textContent='API 키를 입력해 주세요.';return}localStorage.setItem(STORAGE.key,k);$('apiKeyInput').value='';$('keyStatus').textContent='API 키를 이 브라우저에 저장했어요.'};
+$('showKeyBtn').onclick=()=>{$('apiKeyInput').type=$('apiKeyInput').type==='password'?'text':'password';$('showKeyBtn').textContent=$('apiKeyInput').type==='password'?'표시':'숨기기'};
+$('playlistSelect').onchange=()=>{activePlaylistId=$('playlistSelect').value;renderPlaylist();persistPlaylists()};
+$('newPlaylistBtn').onclick=()=>{const name=prompt('새 플레이리스트 이름을 입력해 주세요.');if(!name?.trim())return;const p={id:'pl_'+Date.now(),name:name.trim(),songs:[]};playlists.push(p);activePlaylistId=p.id;persistPlaylists();renderPlaylistSelect();renderPlaylist()};
+$('renamePlaylistBtn').onclick=()=>{const p=activePlaylist(),name=prompt('새 이름을 입력해 주세요.',p.name);if(!name?.trim())return;p.name=name.trim();save(STORAGE.playlists,playlists);renderPlaylistSelect()};
+$('deletePlaylistBtn').onclick=()=>{if(playlists.length===1){alert('마지막 플레이리스트는 삭제할 수 없어요.');return}if(!confirm(`"${activePlaylist().name}" 목록을 삭제할까요?`))return;playlists=playlists.filter(p=>p.id!==activePlaylistId);activePlaylistId=playlists[0].id;persistPlaylists();renderPlaylistSelect();renderPlaylist()};
+$('clearBtn').onclick=()=>{if(confirm('현재 플레이리스트의 노래를 모두 삭제할까요?')){activePlaylist().songs=[];persistPlaylists();renderPlaylist();}};
+function playSong(s){
+ currentSong=s;queueMode=false;$('nowTitle').textContent=s.title;refreshMini();renderPlaylist();
+ if(playerReady){player.loadVideoById(s.id);$('playerStatus').textContent='재생 중'}else $('playerStatus').textContent='유튜브 플레이어를 준비하고 있어요. 잠시 후 다시 눌러 주세요.';
+}
+function playIndex(i){const list=activePlaylist().songs;if(i<0||i>=list.length)return;playSong(list[i])}
+function next(){
+ if(queue.length){const s=queue.shift();save(STORAGE.queue,queue);renderQueue();queueMode=true;playSong(s);return}
+ const list=activePlaylist().songs;if(!list.length)return;
+ let i=list.findIndex(s=>s.id===currentSong?.id);
+ if(shuffled&&list.length>1){let n;do{n=Math.floor(Math.random()*list.length)}while(list[n].id===currentSong?.id);i=n}
+ else i=(i+1+list.length)%list.length;
+ playSong(list[i]);
+}
+function prev(){const list=activePlaylist().songs;if(!list.length)return;let i=list.findIndex(s=>s.id===currentSong?.id);playSong(list[(i-1+list.length)%list.length])}
+function togglePlay(){if(!currentSong){const list=activePlaylist().songs;if(list.length){playSong(list[0]);return}$('playerStatus').textContent='먼저 플레이리스트에 곡을 추가해 주세요.';return}
+ if(playerReady){const state=player.getPlayerState();if(state===1){player.pauseVideo();$('playBtn').textContent=$('miniPlay').textContent='▶'}else{player.playVideo();$('playBtn').textContent=$('miniPlay').textContent='⏸'}}}
+$('playBtn').onclick=togglePlay;$('miniPlay').onclick=togglePlay;$('nextBtn').onclick=next;$('miniNext').onclick=next;$('prevBtn').onclick=prev;$('miniPrev').onclick=prev;
+$('shuffleBtn').onclick=()=>{shuffled=!shuffled;$('shuffleBtn').style.opacity=shuffled?'1':'.6';$('playerStatus').textContent=shuffled?'셔플 켜짐':'셔플 꺼짐'};
+$('repeatBtn').onclick=()=>{repeat=!repeat;$('repeatBtn').style.opacity=repeat?'1':'.6';$('playerStatus').textContent=repeat?'한 곡 반복 켜짐':'한 곡 반복 꺼짐'};
+window.onYouTubeIframeAPIReady=function(){player=new YT.Player('player',{width:'100%',height:'100%',videoId:'',playerVars:{playsinline:1,rel:0},events:{
+ onReady:()=>{playerReady=true;$('playerStatus').textContent='재생 준비 완료'},
+ onStateChange:e=>{if(e.data===YT.PlayerState.PLAYING){$('playBtn').textContent=$('miniPlay').textContent='⏸'}if(e.data===YT.PlayerState.PAUSED){$('playBtn').textContent=$('miniPlay').textContent='▶'}if(e.data===YT.PlayerState.ENDED){$('playBtn').textContent=$('miniPlay').textContent='▶';if(repeat&&currentSong)player.playVideo();else next()}}
+}})};
+const tag=document.createElement('script');tag.src='https://www.youtube.com/iframe_api';document.head.appendChild(tag);
+renderPlaylistSelect();renderPlaylist();renderQueue();refreshMini();
+setInterval(updateProgress,1000);
+</script>
+</body>
+</html>
