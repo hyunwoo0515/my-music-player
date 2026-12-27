@@ -256,7 +256,41 @@ def main() -> int:
 
     history = load_history()
     record_snapshots(candidates, history, today)
+    previous_chart = {}
+    if CHART_PATH.exists():
+        try:
+            previous_chart = json.loads(CHART_PATH.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            previous_chart = {}
     chart = build_chart(candidates, history, today)
+
+    # Compare only against the immediately previous completed chart. During
+    # initial collection, do not label every first-ever entry as NEW.
+    previous_is_yesterday = False
+    try:
+        previous_date = datetime.fromisoformat(previous_chart.get("updatedAt", "")).astimezone(KST).date()
+        previous_is_yesterday = previous_date == today - timedelta(days=1)
+    except (TypeError, ValueError):
+        previous_is_yesterday = False
+    if chart.get("status") == "ready" and previous_chart.get("status") == "ready" and previous_is_yesterday:
+        previous_by_key = {song_key(x.get("title", "")): x for x in previous_chart.get("items", []) if x.get("title")}
+        for row in chart.get("items", []):
+            old = previous_by_key.get(song_key(row.get("title", "")))
+            if old:
+                old_rank = int(old.get("rank", 0) or 0)
+                row["previousRank"] = old_rank or None
+                delta = old_rank - int(row.get("rank", 0) or 0)
+                row["rankChange"] = delta
+                row["movement"] = f"▲ {delta}" if delta > 0 else (f"▼ {abs(delta)}" if delta < 0 else "-")
+            else:
+                row["previousRank"] = None
+                row["rankChange"] = None
+                row["movement"] = "NEW"
+    else:
+        for row in chart.get("items", []):
+            row["previousRank"] = None
+            row["rankChange"] = None
+            row["movement"] = "—"
 
     save_json(HISTORY_PATH, history)
     save_json(CHART_PATH, chart)
