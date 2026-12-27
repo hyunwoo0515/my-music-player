@@ -1,0 +1,17 @@
+{
+  "service": "MUSE",
+  "chartName": "MUSE KOREA YOUTUBE MUSIC TOP 50",
+  "updatedAt": "2026-12-27T20:33:29+09:00",
+  "region": "KR",
+  "status": "collecting",
+  "scoreWeights": {
+    "views7d": 70,
+    "views30d": 30
+  },
+  "historyDaysRequired": 30,
+  "candidateCount": 27,
+  "eligibleCount": 0,
+  "chartCount": 0,
+  "note": "후보는 YouTube 인기 음악 카테고리에서 수집합니다. 공식 업로더 여부와 동일 곡 판별은 자동 추정이므로 완벽하지 않을 수 있습니다.",
+  "items": []
+}
