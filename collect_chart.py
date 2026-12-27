@@ -187,9 +187,47 @@ def song_key(title: str) -> str:
     value = re.sub(r"\s+", " ", value).strip()
     return value
 
+
+def lookup_album_art(title: str, channel: str) -> str | None:
+    """Best-effort Korean iTunes catalog match; returns no art on ambiguity."""
+    term = re.sub(r"\[[^]]*\]|\([^)]*\)", " ", title)
+    term = re.sub(r"\b(official|mv|music video|lyrics?|audio)\b", " ", term, flags=re.I)
+    term = re.sub(r"\s+", " ", term).strip()
+    if not term:
+        return None
+    params = urlencode({"term": term[:100], "entity": "song", "country": "kr", "limit": 8})
+    req = Request(f"https://itunes.apple.com/search?{params}", headers={"User-Agent": "MUSE-Chart-Collector/1.0"})
+    try:
+        with urlopen(req, timeout=8) as response:
+            results = json.loads(response.read().decode("utf-8")).get("results", [])
+    except Exception:
+        return None
+    def norm(s: str) -> set[str]:
+        return set(re.findall(r"[0-9a-z가-힣]+", (s or "").lower()))
+    wanted = norm(term)
+    ranked = []
+    for result in results:
+        track = norm(result.get("trackName", ""))
+        artist = norm(result.get("artistName", ""))
+        overlap = len(wanted & track) / max(1, len(wanted))
+        if overlap >= 0.6:
+            ranked.append((overlap, result.get("artworkUrl600") or result.get("artworkUrl100")))
+    ranked.sort(reverse=True)
+    if not ranked or (len(ranked) > 1 and ranked[0][0] == ranked[1][0]):
+        return None
+    return ranked[0][1]
+
 def build_chart(candidates: list[dict], history: dict, today: date) -> dict:
     rows = []
     videos = history.get("videos", {})
+    all_dates = []
+    for entry in videos.values():
+        for snap in entry.get("snapshots", []):
+            try:
+                all_dates.append(date.fromisoformat(snap.get("date", "")))
+            except (TypeError, ValueError):
+                pass
+    history_age = (today - min(all_dates)).days if all_dates else 0
     for item in candidates:
         entry = videos.get(item["videoId"], {})
         snapshots = entry.get("snapshots", [])
@@ -197,20 +235,31 @@ def build_chart(candidates: list[dict], history: dict, today: date) -> dict:
         v30 = increase_from_days(snapshots, today, 30, item["viewCount"])
         rows.append({**item, "views7d": v7, "views30d": v30})
 
-    eligible = [r for r in rows if r["views7d"] is not None and r["views30d"] is not None]
-    ready = len(eligible) > 0
-    if eligible:
+    weekly = [r for r in rows if r["views7d"] is not None]
+    final_ready = history_age >= 30 and any(r["views30d"] is not None for r in weekly)
+    if final_ready:
+        stage = "final"
+        eligible = [r for r in weekly if r["views30d"] is not None]
         n7 = normalize_scores([float(r["views7d"]) for r in eligible])
         n30 = normalize_scores([float(r["views30d"]) for r in eligible])
         for row, score7, score30 in zip(eligible, n7, n30):
             row["score7d"] = round(score7, 2)
             row["score30d"] = round(score30, 2)
             row["score"] = round(score7 * 0.70 + score30 * 0.30, 2)
-
         eligible.sort(key=lambda r: (r["score"], r["views7d"], r["views30d"]), reverse=True)
+        formula = "7-day growth 70% + 30-day growth 30%"
+    elif weekly:
+        stage = "weekly"
+        eligible = weekly
+        eligible.sort(key=lambda r: (r["views7d"], r["viewCount"]), reverse=True)
+        formula = "7-day growth only (provisional)"
+    else:
+        stage = "cumulative"
+        eligible = list(rows)
+        eligible.sort(key=lambda r: r["viewCount"], reverse=True)
+        formula = "current cumulative views (initial provisional chart)"
 
-    # Keep only one video per approximate normalized title, retaining the
-    # highest-scoring occurrence. This is not perfect artist+track matching.
+    # Approximate title deduplication; preserve the strongest matching candidate.
     unique = []
     seen = set()
     for row in eligible:
@@ -222,23 +271,35 @@ def build_chart(candidates: list[dict], history: dict, today: date) -> dict:
         if len(unique) >= TOP_N:
             break
 
+    art_cache = history.setdefault("albumArt", {})
+    for row in unique:
+        cache_key = song_key(row["title"])
+        if cache_key not in art_cache:
+            art_cache[cache_key] = lookup_album_art(row["title"], row.get("channelTitle", ""))
+            time.sleep(0.12)
+        row["albumArt"] = art_cache[cache_key]
+
     for index, row in enumerate(unique, start=1):
         row["rank"] = index
 
     return {
         "service": "MUSE",
-        "chartName": "MUSE KOREA YOUTUBE MUSIC TOP 50",
+        "chartName": "MUSE KOREA TOP 50",
         "updatedAt": datetime.now(KST).isoformat(timespec="seconds"),
         "region": "KR",
-        "status": "ready" if ready else "collecting",
+        "status": "ready" if unique else "collecting",
+        "stage": stage,
+        "stageLabel": formula,
+        "historyAgeDays": history_age,
         "scoreWeights": {"views7d": 70, "views30d": 30},
         "historyDaysRequired": 30,
         "candidateCount": len(candidates),
         "eligibleCount": len(eligible),
         "chartCount": len(unique),
         "note": (
-            "후보는 YouTube 인기 음악 카테고리에서 수집합니다. "
-            "공식 업로더 여부와 동일 곡 판별은 자동 추정이므로 완벽하지 않을 수 있습니다."
+            "초기에는 누적 조회수, 이후 7일 증가량, 30일 기록이 쌓이면 7일 70%+30일 30%를 사용합니다. "
+            "앨범 커버는 Apple/iTunes 검색 결과의 추정 매칭이며 찾지 못하면 표시하지 않습니다. "
+            "후보 범위·공식 업로더 판별·동일 곡 판별에는 한계가 있습니다."
         ),
         "items": unique,
     }
@@ -272,7 +333,7 @@ def main() -> int:
         previous_is_yesterday = previous_date == today - timedelta(days=1)
     except (TypeError, ValueError):
         previous_is_yesterday = False
-    if chart.get("status") == "ready" and previous_chart.get("status") == "ready" and previous_is_yesterday:
+    if chart.get("status") == "ready" and previous_chart.get("status") == "ready" and previous_chart.get("stage") == chart.get("stage") and previous_is_yesterday:
         previous_by_key = {song_key(x.get("title", "")): x for x in previous_chart.get("items", []) if x.get("title")}
         for row in chart.get("items", []):
             old = previous_by_key.get(song_key(row.get("title", "")))
@@ -300,7 +361,7 @@ def main() -> int:
         f"chartCount={chart['chartCount']}"
     )
     if chart["status"] != "ready":
-        print("A full 7-day/30-day score is not ready yet; continue collecting daily.")
+        print(f"Chart stage: {chart.get('stage')} ({chart.get('stageLabel')}); continue collecting daily.")
     return 0
 
 if __name__ == "__main__":
