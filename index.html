@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MUSE v1.04</title>
+<title>MUSE v1.05</title>
 <style>
 :root{--bg:#f4f6fb;--panel:#fff;--text:#182033;--muted:#68738a;--line:#e4e8f0;--accent:#5b6cff;--accent2:#eef0ff;--danger:#e34b59;--shadow:0 10px 30px rgba(25,35,70,.07)}
 [data-theme="dark"]{--bg:#111522;--panel:#1b2233;--text:#edf1fb;--muted:#a7b0c4;--line:#30394e;--accent:#8994ff;--accent2:#2b3152;--danger:#ff7884;--shadow:0 10px 30px rgba(0,0,0,.2)}
@@ -18,7 +18,9 @@ h1{font-size:27px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:6px
 button,input,select{font:inherit}button{border:0;border-radius:11px;padding:10px 14px;background:var(--accent);color:white;cursor:pointer;font-weight:700}button:disabled{opacity:.5;cursor:not-allowed}button:not(:disabled){transition:transform .16s ease,filter .16s ease,background .2s ease}button:not(:disabled):hover{filter:brightness(1.04);transform:translateY(-1px)}button:not(:disabled):active{transform:translateY(0) scale(.98)}
 button.secondary{background:var(--accent2);color:var(--text)}button.ghost{background:transparent;color:var(--muted);border:1px solid var(--line)}button.danger{background:transparent;color:var(--danger);border:1px solid var(--line)}
 .grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:18px;align-items:start;transition:grid-template-columns .42s cubic-bezier(.2,.75,.25,1)}
-.grid.chart-open{grid-template-columns:minmax(0,1fr) minmax(0,.88fr) minmax(300px,.78fr)}.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:var(--shadow);min-width:0;margin-bottom:18px;transition:box-shadow .2s,border-color .2s}.panel:hover{box-shadow:0 12px 34px rgba(25,35,70,.09)}
+.grid.chart-open{grid-template-columns:minmax(0,1fr) minmax(0,.88fr) minmax(300px,.78fr)}
+.grid.ranking-open{grid-template-columns:minmax(0,1fr) minmax(0,.88fr) minmax(300px,.78fr)}
+.grid.ranking-open>#rankingPanel{display:block;grid-column:auto;margin:0;min-height:0;max-height:calc(100vh - 150px);overflow:auto;opacity:1;transform:none}.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:var(--shadow);min-width:0;margin-bottom:18px;transition:box-shadow .2s,border-color .2s}.panel:hover{box-shadow:0 12px 34px rgba(25,35,70,.09)}
 h2{font-size:18px;margin:0 0 15px}.row{display:flex;gap:9px}.row input,.row select{flex:1;min-width:0}
 input,select{width:100%;padding:12px 13px;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--text);outline:none}input:focus,select:focus{border-color:var(--accent)}
 .note{font-size:12px;color:var(--muted);line-height:1.55;margin-top:9px}
@@ -73,16 +75,16 @@ input,select{width:100%;padding:12px 13px;border:1px solid var(--line);border-ra
 .stats-footnote{font-size:10px;color:var(--muted);line-height:1.55;margin-top:13px;padding-top:11px;border-top:1px solid var(--line)}
 .stats-tools{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}.stats-tools button{font-size:11px;padding:8px 10px}
 
-@media(max-width:1100px){.grid.chart-open{grid-template-columns:minmax(0,1fr) minmax(0,.9fr)}.chart-panel{grid-column:1 / -1}}
+@media(max-width:1100px){.grid.chart-open,.grid.ranking-open{grid-template-columns:minmax(0,1fr) minmax(0,.9fr)}.chart-panel{grid-column:1 / -1}.grid.ranking-open>#rankingPanel{grid-column:1 / -1;max-height:none}}
 @media(max-width:760px){
- .grid,.grid.chart-open{grid-template-columns:1fr;gap:10px}.wrap{padding:14px 10px 100px}h1{font-size:22px}.panel{padding:14px;border-radius:16px;margin-bottom:10px}.chart-panel{grid-column:auto}.header-actions{gap:5px}.header-actions button{padding:8px 9px;font-size:11px}.header-actions #chartToggle{display:none}
- .grid.chart-open>main,.grid.chart-open>#chartPanel,.grid.chart-open>aside{order:initial}.video-tools{margin-bottom:8px}.controls{gap:7px}.controls button{min-width:42px;padding:10px}.controls .main{flex:1;max-width:160px}.volume-control{max-width:none;margin-top:12px}.shortcut-hint{display:none}.now{font-size:15px}.row{gap:7px}.row button{white-space:nowrap}.thumb{width:76px;height:44px}.item{gap:7px;padding:8px}.item button{padding:7px 8px;font-size:11px}.stat-row{gap:7px;flex-wrap:wrap}.stat-info{min-width:calc(100% - 65px)}.stat-count{margin-left:auto}.stat-edit,.stat-play{flex:1}.mobile-nav{position:fixed;z-index:900;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line);box-shadow:0 -8px 24px #0001}.mobile-nav button{background:transparent;color:var(--muted);padding:8px 3px;border-radius:10px;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:3px}.mobile-nav button span:first-child{font-size:18px}.mobile-nav button.active{background:var(--accent2);color:var(--accent)}
+ .grid,.grid.chart-open,.grid.ranking-open{grid-template-columns:1fr;gap:10px}.wrap{padding:14px 10px 100px}h1{font-size:22px}.panel{padding:14px;border-radius:16px;margin-bottom:10px}.chart-panel{grid-column:auto}.header-actions{gap:5px}.header-actions button{padding:8px 9px;font-size:11px}.header-actions #chartToggle{display:none}
+ .grid.chart-open>main,.grid.chart-open>#chartPanel,.grid.chart-open>aside,.grid.ranking-open>#rankingPanel{order:initial}.video-tools{margin-bottom:8px}.controls{gap:7px}.controls button{min-width:42px;padding:10px}.controls .main{flex:1;max-width:160px}.volume-control{max-width:none;margin-top:12px}.shortcut-hint{display:none}.now{font-size:15px}.row{gap:7px}.row button{white-space:nowrap}.thumb{width:76px;height:44px}.item{gap:7px;padding:8px}.item button{padding:7px 8px;font-size:11px}.stat-row{gap:7px;flex-wrap:wrap}.stat-info{min-width:calc(100% - 65px)}.stat-count{margin-left:auto}.stat-edit,.stat-play{flex:1}.mobile-nav{position:fixed;z-index:900;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line);box-shadow:0 -8px 24px #0001}.mobile-nav button{background:transparent;color:var(--muted);padding:8px 3px;border-radius:10px;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:3px}.mobile-nav button span:first-child{font-size:18px}.mobile-nav button.active{background:var(--accent2);color:var(--accent)}
  .mobile-view-hidden{display:none!important}.settings-backdrop{padding:10px;align-items:flex-end}.settings-dialog{width:100%;max-height:88dvh;border-radius:20px 20px 14px 14px;padding:18px}.stats-summary{gap:7px}.summary-card{padding:10px}.footer{margin-top:14px;padding:18px 12px}.api .row input{min-width:0}
 }
 @media(min-width:761px){.mobile-nav{display:none!important}}
 
-.ranking-panel{margin-top:18px;animation:settingsIn .25s ease}.ranking-list{display:flex;flex-direction:column;gap:8px;margin-top:14px}.ranking-row{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:13px;background:var(--bg)}.ranking-position{font-weight:900;font-size:16px;text-align:center;font-variant-numeric:tabular-nums}.ranking-title{font-size:13px;font-weight:800;line-height:1.35;overflow:hidden;text-overflow:ellipsis}.ranking-artist{font-size:11px;color:var(--muted);margin-top:4px}.movement{font-size:11px;font-weight:900;white-space:nowrap;padding:6px 8px;border-radius:8px;background:var(--accent2);color:var(--muted)}.movement.up{color:#159765;background:rgba(21,151,101,.1)}.movement.down{color:#d34b5b;background:rgba(211,75,91,.1)}.movement.new{color:#fff;background:#5b6cff}.ranking-meta{font-size:10px;color:var(--muted);margin-top:4px}
-@media(max-width:760px){#playerPanel #playerWrap{aspect-ratio:16/9;max-height:220px;border-radius:12px}#playerPanel{padding:12px}.ranking-row{grid-template-columns:28px minmax(0,1fr) auto;padding:9px}.ranking-title{font-size:12px}.mobile-nav{grid-template-columns:repeat(5,1fr)}.mobile-nav button{font-size:10px;padding:7px 1px}.mobile-nav button span:first-child{font-size:16px}}
+.ranking-panel{margin-top:18px;animation:settingsIn .25s ease}.ranking-list{display:flex;flex-direction:column;gap:8px;margin-top:14px}.ranking-row{display:grid;grid-template-columns:34px 46px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:13px;background:var(--bg)}.ranking-cover{width:46px;height:46px;object-fit:cover;border-radius:8px;background:var(--accent2)}.ranking-position{font-weight:900;font-size:16px;text-align:center;font-variant-numeric:tabular-nums}.ranking-title{font-size:13px;font-weight:800;line-height:1.35;overflow:hidden;text-overflow:ellipsis}.ranking-artist{font-size:11px;color:var(--muted);margin-top:4px}.movement{font-size:11px;font-weight:900;white-space:nowrap;padding:6px 8px;border-radius:8px;background:var(--accent2);color:var(--muted)}.movement.up{color:#159765;background:rgba(21,151,101,.1)}.movement.down{color:#d34b5b;background:rgba(211,75,91,.1)}.movement.new{color:#fff;background:#5b6cff}.ranking-meta{font-size:10px;color:var(--muted);margin-top:4px}
+@media(max-width:760px){#playerPanel #playerWrap{aspect-ratio:16/9;max-height:220px;border-radius:12px}#playerPanel{padding:12px}.ranking-row{grid-template-columns:28px 40px minmax(0,1fr) auto;padding:9px}.ranking-cover{width:40px;height:40px}.ranking-title{font-size:12px}.mobile-nav{grid-template-columns:repeat(5,1fr)}.mobile-nav button{font-size:10px;padding:7px 1px}.mobile-nav button span:first-child{font-size:16px}}
 
 </style>
 </head>
@@ -138,6 +140,12 @@ input,select{width:100%;padding:12px 13px;border:1px solid var(--line);border-ra
    <div id="queueList" class="queue-list"><div class="empty">대기 중인 곡이 없어요.</div></div>
   </section>
  </aside>
+ <section id="rankingPanel" class="panel ranking-panel" hidden aria-live="polite">
+ <div class="section-head"><div><h2>♫ MUSE KOREA TOP 50</h2><div class="note">7일 조회수 증가량 70% + 30일 조회수 증가량 30%</div></div><div class="small-actions"><button class="ghost" id="refreshRankingBtn" type="button">새로고침</button><button class="ghost" id="rankingClose" type="button">닫기</button></div></div>
+ <div class="note" id="rankingStatus">차트 데이터를 불러오는 중...</div>
+ <div id="rankingList" class="ranking-list"><div class="empty">차트 데이터를 불러오는 중...</div></div>
+ <div class="note">MUSE 자체 참고 차트이며 공식 YouTube Music·Melon 차트가 아닙니다. 후보 수집 범위와 공식 업로더 판별에는 한계가 있습니다.</div>
+</section>
  <section id="chartPanel" class="panel chart-panel" hidden>
   <div class="section-head"><h2>♫ MY MUSIC</h2><button class="ghost" id="chartClose">닫기</button></div>
   <div class="stats-summary">
@@ -150,12 +158,6 @@ input,select{width:100%;padding:12px 13px;border:1px solid var(--line);border-ra
   <div class="stats-footnote">집계 기준 · 30초 이상 재생 시 1회 인정 · 일시정지 시간 제외 · 동일 곡 재재생 시 추가 집계</div>
  </section>
 </div>
-<section id="rankingPanel" class="panel ranking-panel" hidden aria-live="polite">
- <div class="section-head"><div><h2>♫ MUSE KOREA TOP 50</h2><div class="note">7일 조회수 증가량 70% + 30일 조회수 증가량 30%</div></div><div class="small-actions"><button class="ghost" id="refreshRankingBtn" type="button">새로고침</button><button class="ghost" id="rankingClose" type="button">닫기</button></div></div>
- <div class="note" id="rankingStatus">차트 데이터를 불러오는 중...</div>
- <div id="rankingList" class="ranking-list"><div class="empty">차트 데이터를 불러오는 중...</div></div>
- <div class="note">MUSE 자체 참고 차트이며 공식 YouTube Music·Melon 차트가 아닙니다. 후보 수집 범위와 공식 업로더 판별에는 한계가 있습니다.</div>
-</section>
 <div class="settings-backdrop" id="settingsBackdrop" aria-hidden="true">
  <section class="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
   <div class="settings-head"><h2 id="settingsTitle">⚙ 설정</h2><button class="ghost" id="settingsClose" type="button" aria-label="설정 닫기">✕</button></div>
@@ -194,7 +196,7 @@ input,select{width:100%;padding:12px 13px;border:1px solid var(--line);border-ra
 <footer class="footer">
  <div class="footer-brand">♫ MUSE</div>
  <div class="footer-tagline">Your music, your moment.</div>
- <div class="footer-meta">Version 1.04<br>© 2026 MUSE. All rights reserved.<br>Powered by YouTube<br><span class="footer-made">Made by KHW</span><br><span>YouTube 콘텐츠는 YouTube 플레이어에서 재생됩니다. 인터넷 연결이 필요합니다.</span></div>
+ <div class="footer-meta">Version 1.05<br>© 2026 MUSE. All rights reserved.<br>Powered by YouTube<br><span class="footer-made">Made by KHW</span><br><span>YouTube 콘텐츠는 YouTube 플레이어에서 재생됩니다. 인터넷 연결이 필요합니다.</span></div>
 </footer>
 </div>
 <nav class="mobile-nav" id="mobileNav" aria-label="모바일 메뉴">
@@ -395,12 +397,13 @@ async function loadRanking(){
   const res=await fetch('./chart.json?ts='+Date.now(),{cache:'no-store'});if(!res.ok)throw new Error('차트 파일을 불러오지 못했어요.');
   const data=await res.json();
   const updated=data.updatedAt?new Date(data.updatedAt).toLocaleString('ko-KR'):'업데이트 정보 없음';
-  if(data.status!=='ready'||!Array.isArray(data.items)||!data.items.length){status.textContent=`데이터 수집 중 · 후보 ${data.candidateCount??0}개 · 마지막 수집 ${updated}`;list.innerHTML='<div class="empty">7일·30일 데이터가 충분히 쌓이면 TOP 50이 표시됩니다.</div>';return}
-  status.textContent=`${data.chartName||'MUSE TOP 50'} · ${updated} 업데이트 · ${data.chartCount||data.items.length}곡`;
-  list.innerHTML=data.items.slice(0,50).map(item=>{const movement=item.movement||'—',cls=movement==='NEW'?'new':String(movement).startsWith('▲')?'up':String(movement).startsWith('▼')?'down':'';return `<div class="ranking-row"><div class="ranking-position">${Number(item.rank)||'—'}</div><div><div class="ranking-title">${esc(item.title)}</div><div class="ranking-artist">${esc(item.channelTitle||item.channel||'YouTube')} · 7일 +${Number(item.views7d||0).toLocaleString('ko-KR')}회</div></div><div class="movement ${cls}">${esc(movement)}</div></div>`}).join('');
+  if(!Array.isArray(data.items)||!data.items.length){status.textContent=`데이터 수집 중 · 후보 ${data.candidateCount??0}개 · 마지막 수집 ${updated}`;list.innerHTML='<div class="empty">차트 후보와 조회수 기록을 모으고 있어요.</div>';return}
+  const stageLabel={cumulative:'초기 누적 조회수 임시 차트',weekly:'7일 조회수 증가량 임시 차트',final:'7일 증가량 70% + 30일 증가량 30%'}[data.stage]||'MUSE 참고 차트';
+  status.textContent=`${stageLabel} · ${updated} 업데이트 · ${data.chartCount||data.items.length}곡`;
+  list.innerHTML=data.items.slice(0,50).map(item=>{const movement=item.movement||'—',cls=movement==='NEW'?'new':String(movement).startsWith('▲')?'up':String(movement).startsWith('▼')?'down':'';const cover=item.albumArt?`<img class="ranking-cover" src="${esc(item.albumArt)}" alt="${esc(item.title)} 앨범 커버" loading="lazy" onerror="this.style.visibility='hidden'">`:'<div class="ranking-cover"></div>';const metric=data.stage==='cumulative'?`누적 ${Number(item.viewCount||0).toLocaleString('ko-KR')}회`:data.stage==='weekly'?`7일 +${Number(item.views7d||0).toLocaleString('ko-KR')}회`:`7일 +${Number(item.views7d||0).toLocaleString('ko-KR')}회`;return `<div class="ranking-row"><div class="ranking-position">${Number(item.rank)||'—'}</div>${cover}<div><div class="ranking-title">${esc(item.title)}</div><div class="ranking-artist">${esc(item.channelTitle||item.channel||'YouTube')} · ${metric}</div></div><div class="movement ${cls}">${esc(movement)}</div></div>`}).join('');
  }catch(e){status.textContent=e.message;list.innerHTML='<div class="empty">chart.json이 사이트 저장소 루트에 있는지 확인해 주세요.</div>'}
 }
-function setRankingOpen(open){rankingOpen=!!open;$('rankingPanel').hidden=!rankingOpen;$('rankingToggle').setAttribute('aria-expanded',String(rankingOpen));if(rankingOpen){$('rankingToggle').textContent='차트 닫기';loadRanking();$('rankingPanel').scrollIntoView({behavior:'smooth',block:'start'})}else $('rankingToggle').textContent='TOP 50'}
+function setRankingOpen(open){rankingOpen=!!open;$('rankingPanel').hidden=!rankingOpen;document.querySelector('.grid')?.classList.toggle('ranking-open',rankingOpen&&!window.matchMedia('(max-width: 760px)').matches);$('rankingToggle').setAttribute('aria-expanded',String(rankingOpen));if(rankingOpen){$('rankingToggle').textContent='차트 닫기';loadRanking();$('rankingPanel').scrollIntoView({behavior:'smooth',block:'start'})}else $('rankingToggle').textContent='TOP 50'}
 $('rankingToggle').onclick=()=>setRankingOpen(!rankingOpen);$('rankingClose').onclick=()=>setRankingOpen(false);$('refreshRankingBtn').onclick=loadRanking;
 
 function setMobileView(view){
