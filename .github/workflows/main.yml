@@ -1,4 +1,3 @@
-```yaml
 name: MUSE Chart Collector
 
 on:
@@ -26,10 +25,6 @@ jobs:
         with:
           python-version: "3.12"
 
-      # Check Python syntax before running the collector
-      - name: Check Python syntax
-        run: python -m py_compile collect_chart.py
-
       - name: Collect chart data
         env:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
@@ -46,4 +41,3 @@ jobs:
           else
             echo "No chart data changes."
           fi
-```
