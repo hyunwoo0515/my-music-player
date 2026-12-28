@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MUSE v1.06</title>
+<title>MUSE v1.08</title>
 <style>
 :root{--bg:#f4f6fb;--panel:#fff;--text:#182033;--muted:#68738a;--line:#e4e8f0;--accent:#5b6cff;--accent2:#eef0ff;--danger:#e34b59;--shadow:0 10px 30px rgba(25,35,70,.07)}
 [data-theme="dark"]{--bg:#111522;--panel:#1b2233;--text:#edf1fb;--muted:#a7b0c4;--line:#30394e;--accent:#8994ff;--accent2:#2b3152;--danger:#ff7884;--shadow:0 10px 30px rgba(0,0,0,.2)}
@@ -100,7 +100,7 @@ input,select{width:100%;padding:12px 13px;border:1px solid var(--line);border-ra
  .ranking-row{grid-template-columns:34px 58px minmax(0,1fr) auto;gap:10px;padding:10px 9px}
  .ranking-cover{width:58px;height:58px;border-radius:9px;object-fit:cover;display:block}
 }
-.ranking-panel{margin-top:18px;animation:settingsIn .25s ease}.ranking-list{display:flex;flex-direction:column;gap:8px;margin-top:14px}.ranking-row{display:grid;grid-template-columns:34px 54px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:13px;background:var(--bg)}.ranking-cover{width:54px;height:54px;object-fit:cover;border-radius:9px;background:var(--accent2);display:block;flex-shrink:0}.ranking-position{font-weight:900;font-size:16px;text-align:center;font-variant-numeric:tabular-nums}.ranking-title{font-size:13px;font-weight:800;line-height:1.35;overflow:hidden;text-overflow:ellipsis}.ranking-artist{font-size:11px;color:var(--muted);margin-top:4px}.movement{font-size:11px;font-weight:900;white-space:nowrap;padding:6px 8px;border-radius:8px;background:var(--accent2);color:var(--muted)}.movement.up{color:#159765;background:rgba(21,151,101,.1)}.movement.down{color:#d34b5b;background:rgba(211,75,91,.1)}.movement.new{color:#fff;background:#5b6cff}.ranking-meta{font-size:10px;color:var(--muted);margin-top:4px}
+.ranking-panel{margin-top:18px;animation:settingsIn .25s ease}.ranking-list{display:flex;flex-direction:column;gap:8px;margin-top:14px}.ranking-row{cursor:pointer;transition:border-color .16s ease,background .16s ease}.ranking-row:hover,.ranking-row:focus-visible{border-color:var(--accent);outline:none;background:var(--accent2)}.ranking-row{display:grid;grid-template-columns:34px 54px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:13px;background:var(--bg)}.ranking-cover{width:54px;height:54px;object-fit:cover;border-radius:9px;background:var(--accent2);display:block;flex-shrink:0}.ranking-position{font-weight:900;font-size:16px;text-align:center;font-variant-numeric:tabular-nums}.ranking-title{font-size:13px;font-weight:800;line-height:1.35;overflow:hidden;text-overflow:ellipsis}.ranking-artist{font-size:11px;color:var(--muted);margin-top:4px}.movement{font-size:11px;font-weight:900;white-space:nowrap;padding:6px 8px;border-radius:8px;background:var(--accent2);color:var(--muted)}.movement.up{color:#159765;background:rgba(21,151,101,.1)}.movement.down{color:#d34b5b;background:rgba(211,75,91,.1)}.movement.new{color:#fff;background:#5b6cff}.ranking-meta{font-size:10px;color:var(--muted);margin-top:4px}
 @media(max-width:760px){#playerPanel #playerWrap{aspect-ratio:16/9;max-height:220px;border-radius:12px}#playerPanel{padding:12px}.ranking-row{grid-template-columns:28px 40px minmax(0,1fr) auto;padding:9px}.ranking-cover{width:40px;height:40px}.ranking-title{font-size:12px}.mobile-nav{grid-template-columns:repeat(5,1fr)}.mobile-nav button{font-size:10px;padding:7px 1px}.mobile-nav button span:first-child{font-size:16px}}
 
 </style>
@@ -213,7 +213,7 @@ input,select{width:100%;padding:12px 13px;border:1px solid var(--line);border-ra
 <footer class="footer">
  <div class="footer-brand">♫ MUSE</div>
  <div class="footer-tagline">Your music, your moment.</div>
- <div class="footer-meta">Version 1.06<br>© 2026 MUSE. All rights reserved.<br>Powered by YouTube<br><span class="footer-made">Made by KHW</span><br><span>YouTube 콘텐츠는 YouTube 플레이어에서 재생됩니다. 인터넷 연결이 필요합니다.</span></div>
+ <div class="footer-meta">Version 1.08<br>© 2026 MUSE. All rights reserved.<br>Powered by YouTube<br><span class="footer-made">Made by KHW</span><br><span>YouTube 콘텐츠는 YouTube 플레이어에서 재생됩니다. 인터넷 연결이 필요합니다.</span></div>
 </footer>
 </div>
 <nav class="mobile-nav" id="mobileNav" aria-label="모바일 메뉴">
@@ -430,7 +430,21 @@ async function loadRanking(){
   if(!Array.isArray(data.items)||!data.items.length){status.textContent=`데이터 수집 중 · 후보 ${data.candidateCount??0}개 · 마지막 수집 ${updated}`;list.innerHTML='<div class="empty">차트 후보와 조회수 기록을 모으고 있어요.</div>';return}
   const stageLabel={cumulative:'초기 누적 조회수 임시 차트',weekly:'7일 조회수 증가량 임시 차트',final:'7일 증가량 70% + 30일 증가량 30%'}[data.stage]||'MUSE 참고 차트';
   status.textContent=`${stageLabel} · ${updated} 업데이트 · ${data.chartCount||data.items.length}곡`;
-  list.innerHTML=data.items.slice(0,50).map(item=>{const movement=item.movement||'—',cls=movement==='NEW'?'new':String(movement).startsWith('▲')?'up':String(movement).startsWith('▼')?'down':'';const albumArt=item.albumArt||item.album_art||item.coverArt||item.cover_url||'';const videoId=item.videoId||item.id||'';const videoThumb=item.thumbnail||(videoId?`https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg`:'');const imageUrl=albumArt||videoThumb;const artQuery=esc(item.title+' '+(item.channelTitle||item.channel||''));const cover=imageUrl?`<img class="ranking-cover" src="${esc(imageUrl)}" alt="${esc(item.title)} 앨범 이미지" loading="lazy" referrerpolicy="no-referrer" ${albumArt?'':'data-art-fallback="1"'} data-art-query="${artQuery}">`:`<div class="ranking-cover ranking-cover-empty" data-art-query="${artQuery}">♫</div>`;const metric=data.stage==='cumulative'?`누적 ${Number(item.viewCount||0).toLocaleString('ko-KR')}회`:data.stage==='weekly'?`7일 +${Number(item.views7d||0).toLocaleString('ko-KR')}회`:`7일 +${Number(item.views7d||0).toLocaleString('ko-KR')}회`;return `<div class="ranking-row"><div class="ranking-position">${Number(item.rank)||'—'}</div>${cover}<div><div class="ranking-title">${esc(item.title)}</div><div class="ranking-artist">${esc(item.channelTitle||item.channel||'YouTube')} · ${metric}</div></div><div class="movement ${cls}">${esc(movement)}</div></div>`}).join('');
+  list.innerHTML=data.items.slice(0,50).map(item=>{const movement=item.movement||'—',cls=movement==='NEW'?'new':String(movement).startsWith('▲')?'up':String(movement).startsWith('▼')?'down':'';const albumArt=item.albumArt||item.album_art||item.coverArt||item.cover_url||'';const videoId=item.videoId||item.id||'';const videoThumb=item.thumbnail||(videoId?`https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg`:'');const imageUrl=albumArt||videoThumb;const displayTitle=item.displayTitle||item.title||'제목 없음';const displayArtist=item.artist||'가수 정보 확인 중';const artQuery=esc(displayTitle+' '+displayArtist);const cover=imageUrl?`<img class="ranking-cover" src="${esc(imageUrl)}" alt="${esc(item.title)} 앨범 이미지" loading="lazy" referrerpolicy="no-referrer" ${albumArt?'':'data-art-fallback="1"'} data-art-query="${artQuery}">`:`<div class="ranking-cover ranking-cover-empty" data-art-query="${artQuery}">♫</div>`;const metric=data.stage==='cumulative'?`누적 ${Number(item.viewCount||0).toLocaleString('ko-KR')}회`:data.stage==='weekly'?`7일 +${Number(item.views7d||0).toLocaleString('ko-KR')}회`:`7일 +${Number(item.views7d||0).toLocaleString('ko-KR')}회`;return `<div class="ranking-row" role="button" tabindex="0" data-chart-play="${esc(videoId)}" data-chart-title="${esc(displayTitle)}" data-chart-artist="${esc(displayArtist)}" aria-label="${esc(displayTitle)} - ${esc(displayArtist)} 재생"><div class="ranking-position">${Number(item.rank)||'—'}</div>${cover}<div><div class="ranking-title">${esc(displayTitle)}</div><div class="ranking-artist">${esc(displayArtist)} · ${metric}</div></div><div class="movement ${cls}">${esc(movement)}</div></div>`}).join('');
+  list.querySelectorAll('[data-chart-play]').forEach(row=>{
+   const startChartSong=()=>{
+    const id=row.dataset.chartPlay;
+    if(!id)return;
+    const title=row.dataset.chartTitle||'제목 없음';
+    const artist=row.dataset.chartArtist||'';
+    playSong({id,title,artist,channel:artist});
+    $('playerPanel').scrollIntoView({behavior:'smooth',block:'start'});
+   };
+   row.addEventListener('click',startChartSong);
+   row.addEventListener('keydown',event=>{
+    if(event.key==='Enter'||event.key===' '){event.preventDefault();startChartSong();}
+   });
+  });
   loadMissingRankingArt(list);
  }catch(e){status.textContent=e.message;list.innerHTML='<div class="empty">chart.json이 사이트 저장소 루트에 있는지 확인해 주세요.</div>'}
 }
