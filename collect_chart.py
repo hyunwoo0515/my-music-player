@@ -302,61 +302,83 @@ def clean_display_title(title: str) -> str:
 
 
 def lookup_track_metadata(title: str, channel: str) -> dict:
-    """Best-effort iTunes match for display title, artist and album artwork."""
-    term = re.sub(r"\[[^]]*\]|\([^)]*\)", " ", title)
-    term = re.sub(
-        r"\b(official|mv|music video|lyrics?|audio)\b",
-        " ",
-        term,
-        flags=re.I,
+    """Best-effort iTunes match using the song-title part of common MV titles."""
+    # Remove video labels, then split common "Artist - Song" / "Artist _ Song" formats.
+    cleaned = re.sub(r"\[[^]]*\]", " ", title)
+    cleaned = re.sub(
+        r"\b(official\s*(music\s*)?video|official\s*mv|music\s*video|mv|lyrics?|audio)\b",
+        " ", cleaned, flags=re.I,
     )
-    term = re.sub(
-        r"공식\s*(뮤직비디오|음원|영상)|뮤직비디오|가사\s*영상|오디오",
-        " ",
-        term,
-        flags=re.I,
+    cleaned = re.sub(
+        r"공식\s*(뮤직비디오|음원|영상)|뮤직비디오|가사\s*영상|비주얼라이저|오디오",
+        " ", cleaned,
     )
-    term = re.sub(r"\s+", " ", term).strip()
-    if not term:
-        return {}
+    cleaned = re.sub(r"\s+", " ", cleaned).strip(" -|·_")
 
-    params = urlencode({"term": term[:100], "entity": "song", "country": "kr", "limit": 10})
-    req = Request(
-        f"https://itunes.apple.com/search?{params}",
-        headers={"User-Agent": "MUSE-Chart-Collector/1.0"},
-    )
-    try:
-        with urlopen(req, timeout=8) as response:
-            results = json.loads(response.read().decode("utf-8")).get("results", [])
-    except Exception:
+    # YouTube MV titles often contain the artist first and the track after a separator.
+    parts = re.split(r"\s+(?:_|[-–—|·])\s+", cleaned, maxsplit=1)
+    artist_hint = ""
+    song_term = cleaned
+    if len(parts) == 2 and len(parts[1].strip()) >= 2:
+        artist_hint, song_term = parts[0].strip(), parts[1].strip()
+
+    # Parentheses can contain the Korean/English alternate title, so retain their text
+    # as a search hint while also trying the plain title.
+    def strip_brackets(value: str) -> str:
+        return re.sub(r"[\[\](){}]", " ", value)
+
+    query_terms = []
+    for value in (song_term, strip_brackets(song_term), cleaned, strip_brackets(cleaned)):
+        value = re.sub(r"\s+", " ", value).strip()
+        if value and value not in query_terms:
+            query_terms.append(value)
+    if not query_terms:
         return {}
 
     def norm(value: str) -> set[str]:
         return set(re.findall(r"[0-9a-z가-힣]+", (value or "").lower()))
 
-    wanted = norm(term)
-    ranked = []
-    for result in results:
-        track_name = result.get("trackName", "")
-        artist_name = result.get("artistName", "")
-        track_tokens = norm(track_name)
-        if not track_tokens or not wanted:
+    artist_tokens = norm(artist_hint)
+    best = None
+    for term in query_terms:
+        params = urlencode({"term": term[:100], "entity": "song", "country": "kr", "limit": 25})
+        req = Request(
+            f"https://itunes.apple.com/search?{params}",
+            headers={"User-Agent": "MUSE-Chart-Collector/1.0"},
+        )
+        try:
+            with urlopen(req, timeout=8) as response:
+                results = json.loads(response.read().decode("utf-8")).get("results", [])
+        except Exception:
             continue
-        overlap = len(wanted & track_tokens) / max(1, len(track_tokens))
-        coverage = len(wanted & track_tokens) / max(1, len(wanted))
-        score = overlap * 0.65 + coverage * 0.35
-        if score >= 0.55:
-            ranked.append((score, result))
 
-    ranked.sort(key=lambda pair: pair[0], reverse=True)
-    if not ranked:
-        return {}
-    if len(ranked) > 1 and abs(ranked[0][0] - ranked[1][0]) < 0.015:
+        wanted = norm(term)
+        for result in results:
+            track_name = result.get("trackName", "")
+            artist_name = result.get("artistName", "")
+            track_tokens = norm(track_name)
+            if not track_tokens or not wanted:
+                continue
+            overlap = len(wanted & track_tokens) / max(1, len(track_tokens))
+            coverage = len(wanted & track_tokens) / max(1, len(wanted))
+            score = overlap * 0.60 + coverage * 0.40
+
+            # Artist text is only a tie-breaker; never use the YouTube channel as artist.
+            result_artist_tokens = norm(artist_name)
+            if artist_tokens and result_artist_tokens:
+                artist_match = len(artist_tokens & result_artist_tokens) / max(1, len(artist_tokens))
+                score += min(0.12, artist_match * 0.12)
+
+            if score >= 0.48 and (best is None or score > best[0]):
+                best = (score, result)
+        time.sleep(0.10)
+
+    if best is None:
         return {}
 
-    result = ranked[0][1]
+    score, result = best
     return {
-        "displayTitle": result.get("trackName") or "",
+        "displayTitle": result.get("trackName") or clean_display_title(title),
         "artist": result.get("artistName") or "",
         "albumArt": result.get("artworkUrl600") or result.get("artworkUrl100") or "",
     }
