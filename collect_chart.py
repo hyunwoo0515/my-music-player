@@ -49,10 +49,22 @@ TOP_N = 50
 HISTORY_DAYS_TO_KEEP = 45
 
 EXCLUDE_TERMS = [
-    "직캠", "fancam", "fan cam", "무대", "stage mix", "stage", "cover",
-    "커버", "리액션", "reaction", "댄스 커버", "dance cover", "쇼츠",
-    "shorts", "teaser", "티저", "연습실", "practice", "안무 영상",
-    "dance practice", "라이브 클립", "live clip", "콘서트", "concert",
+    # Fan uploads, covers and reactions
+    "직캠", "fancam", "fan cam", "cover", "커버", "리액션", "reaction",
+    "댄스 커버", "dance cover", "연습실", "practice", "안무 영상",
+    "dance practice", "쇼츠", "shorts", "teaser", "티저",
+    # Multi-song compilations and playlists
+    "뮤비 모음", "뮤직비디오 모음", "뮤비모음", "뮤직비디오모음",
+    "모음집", "플레이리스트", "playlist", "medley", "메들리",
+    "연속듣기", "모아듣기", "전곡듣기", "전곡 모음", "노래 모음",
+    "best songs", "greatest hits", "mix playlist",
+    # Broadcast stages, concert footage and stage compilations
+    "음악방송", "무대", "무대영상", "무대 모음", "무대모음", "stage", "stage mix",
+    "stage compilation", "live stage", "music bank", "뮤직뱅크",
+    "인기가요", "inkigayo", "엠카운트다운", "m countdown",
+    "쇼 음악중심", "쇼! 음악중심", "show music core", "음악중심",
+    "더쇼", "the show", "쇼챔피언", "show champion",
+    "콘서트", "concert", "라이브 클립", "live clip",
 ]
 
 # Remove common release labels and formatting to improve duplicate matching.
@@ -189,7 +201,8 @@ def get_candidates(api_key: str) -> list[dict]:
         details = item.get("contentDetails", {})
         title = snippet.get("title", "").strip()
         description = snippet.get("description", "")
-        searchable = f"{title} {description[:500]}".lower()
+        # Use the title for format filtering to avoid false positives from generic descriptions.
+        searchable = title.lower()
 
         if parse_duration(details.get("duration", "")) < MIN_DURATION_SECONDS:
             continue
@@ -271,34 +284,82 @@ def song_key(title: str) -> str:
     return value
 
 
-def lookup_album_art(title: str, channel: str) -> str | None:
-    """Best-effort Korean iTunes catalog match; returns no art on ambiguity."""
+def clean_display_title(title: str) -> str:
+    value = re.sub(r"\[[^]]*\]|\([^)]*\)|\{[^}]*\}", " ", title)
+    value = re.sub(
+        r"\b(official\s*(music\s*)?video|official\s*mv|music\s*video|mv|lyrics?|audio)\b",
+        " ",
+        value,
+        flags=re.I,
+    )
+    value = re.sub(
+        r"공식\s*(뮤직비디오|음원|영상)|뮤직비디오|가사\s*영상|비주얼라이저|오디오",
+        " ",
+        value,
+        flags=re.I,
+    )
+    return re.sub(r"\s+", " ", value).strip(" -|·") or title
+
+
+def lookup_track_metadata(title: str, channel: str) -> dict:
+    """Best-effort iTunes match for display title, artist and album artwork."""
     term = re.sub(r"\[[^]]*\]|\([^)]*\)", " ", title)
-    term = re.sub(r"\b(official|mv|music video|lyrics?|audio)\b", " ", term, flags=re.I)
+    term = re.sub(
+        r"\b(official|mv|music video|lyrics?|audio)\b",
+        " ",
+        term,
+        flags=re.I,
+    )
+    term = re.sub(
+        r"공식\s*(뮤직비디오|음원|영상)|뮤직비디오|가사\s*영상|오디오",
+        " ",
+        term,
+        flags=re.I,
+    )
     term = re.sub(r"\s+", " ", term).strip()
     if not term:
-        return None
-    params = urlencode({"term": term[:100], "entity": "song", "country": "kr", "limit": 8})
-    req = Request(f"https://itunes.apple.com/search?{params}", headers={"User-Agent": "MUSE-Chart-Collector/1.0"})
+        return {}
+
+    params = urlencode({"term": term[:100], "entity": "song", "country": "kr", "limit": 10})
+    req = Request(
+        f"https://itunes.apple.com/search?{params}",
+        headers={"User-Agent": "MUSE-Chart-Collector/1.0"},
+    )
     try:
         with urlopen(req, timeout=8) as response:
             results = json.loads(response.read().decode("utf-8")).get("results", [])
     except Exception:
-        return None
-    def norm(s: str) -> set[str]:
-        return set(re.findall(r"[0-9a-z가-힣]+", (s or "").lower()))
+        return {}
+
+    def norm(value: str) -> set[str]:
+        return set(re.findall(r"[0-9a-z가-힣]+", (value or "").lower()))
+
     wanted = norm(term)
     ranked = []
     for result in results:
-        track = norm(result.get("trackName", ""))
-        artist = norm(result.get("artistName", ""))
-        overlap = len(wanted & track) / max(1, len(wanted))
-        if overlap >= 0.6:
-            ranked.append((overlap, result.get("artworkUrl600") or result.get("artworkUrl100")))
-    ranked.sort(reverse=True)
-    if not ranked or (len(ranked) > 1 and ranked[0][0] == ranked[1][0]):
-        return None
-    return ranked[0][1]
+        track_name = result.get("trackName", "")
+        artist_name = result.get("artistName", "")
+        track_tokens = norm(track_name)
+        if not track_tokens or not wanted:
+            continue
+        overlap = len(wanted & track_tokens) / max(1, len(track_tokens))
+        coverage = len(wanted & track_tokens) / max(1, len(wanted))
+        score = overlap * 0.65 + coverage * 0.35
+        if score >= 0.55:
+            ranked.append((score, result))
+
+    ranked.sort(key=lambda pair: pair[0], reverse=True)
+    if not ranked:
+        return {}
+    if len(ranked) > 1 and abs(ranked[0][0] - ranked[1][0]) < 0.015:
+        return {}
+
+    result = ranked[0][1]
+    return {
+        "displayTitle": result.get("trackName") or "",
+        "artist": result.get("artistName") or "",
+        "albumArt": result.get("artworkUrl600") or result.get("artworkUrl100") or "",
+    }
 
 def build_chart(candidates: list[dict], history: dict, today: date) -> dict:
     rows = []
@@ -355,18 +416,30 @@ def build_chart(candidates: list[dict], history: dict, today: date) -> dict:
             break
 
     art_cache = history.setdefault("albumArt", {})
+    artist_cache = history.setdefault("artistNames", {})
+    title_cache = history.setdefault("displayTitles", {})
     for row in unique:
         cache_key = song_key(row["title"])
-        if cache_key not in art_cache:
-            art_cache[cache_key] = lookup_album_art(row["title"], row.get("channelTitle", ""))
+        # Reuse prior artwork cache, but look up artist/title metadata when absent.
+        if cache_key not in artist_cache or cache_key not in title_cache:
+            metadata = lookup_track_metadata(row["title"], row.get("channelTitle", ""))
+            if metadata.get("albumArt") and not art_cache.get(cache_key):
+                art_cache[cache_key] = metadata["albumArt"]
+            if metadata.get("artist"):
+                artist_cache[cache_key] = metadata["artist"]
+            if metadata.get("displayTitle"):
+                title_cache[cache_key] = metadata["displayTitle"]
             time.sleep(0.12)
-        row["albumArt"] = art_cache[cache_key]
+        row["albumArt"] = art_cache.get(cache_key) or ""
+        row["artist"] = artist_cache.get(cache_key) or ""
+        row["displayTitle"] = title_cache.get(cache_key) or clean_display_title(row["title"])
 
     for index, row in enumerate(unique, start=1):
         row["rank"] = index
 
     return {
         "service": "MUSE",
+        "version": "1.08",
         "chartName": "MUSE KOREA TOP 50",
         "updatedAt": datetime.now(KST).isoformat(timespec="seconds"),
         "region": "KR",
@@ -386,7 +459,7 @@ def build_chart(candidates: list[dict], history: dict, today: date) -> dict:
         "note": (
             "초기에는 누적 조회수, 이후 7일 증가량, 30일 기록이 쌓이면 7일 70%+30일 30%를 사용합니다. "
             "앨범 커버는 Apple/iTunes 검색 결과의 추정 매칭이며 찾지 못하면 표시하지 않습니다. "
-            "후보는 한국 음악 인기 영상과 장르별 검색으로 수집하지만, 공식 업로더 판별·동일 곡 판별에는 한계가 있습니다. "
+            "후보는 한국 음악 인기 영상과 장르별 검색으로 수집하며, 모음집·방송 무대·팬캠 등은 제목과 설명의 제외어로 걸러냅니다. ""공식 업로더 판별과 동일 곡 판별에는 여전히 한계가 있습니다. "
 "새로 발견한 영상은 7일 기록이 쌓여야 주간 증가량 순위에 반영됩니다."
         ),
         "items": unique,
