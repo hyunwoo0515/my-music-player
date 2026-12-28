@@ -373,13 +373,25 @@ def lookup_track_metadata(title: str, channel: str) -> dict:
                 best = (score, result)
         time.sleep(0.10)
 
+    # Even if iTunes is unavailable or has no confident match, recover the
+    # artist/song split directly from the YouTube title. Never use channelTitle
+    # as the displayed artist because distributor channels are often different.
+    fallback_artist = artist_hint
+    fallback_song = song_term if artist_hint else clean_display_title(title)
+    fallback_song = re.sub(r"\s+", " ", fallback_song).strip(" -|·_")
+    fallback_artist = re.sub(r"\s+", " ", fallback_artist).strip(" -|·_")
+
     if best is None:
-        return {}
+        return {
+            "displayTitle": fallback_song or clean_display_title(title),
+            "artist": fallback_artist,
+            "albumArt": "",
+        }
 
     score, result = best
     return {
-        "displayTitle": result.get("trackName") or clean_display_title(title),
-        "artist": result.get("artistName") or "",
+        "displayTitle": result.get("trackName") or fallback_song or clean_display_title(title),
+        "artist": result.get("artistName") or fallback_artist,
         "albumArt": result.get("artworkUrl600") or result.get("artworkUrl100") or "",
     }
 
@@ -443,7 +455,7 @@ def build_chart(candidates: list[dict], history: dict, today: date) -> dict:
     for row in unique:
         cache_key = song_key(row["title"])
         # Reuse prior artwork cache, but look up artist/title metadata when absent.
-        if cache_key not in artist_cache or cache_key not in title_cache:
+        if not artist_cache.get(cache_key) or not title_cache.get(cache_key):
             metadata = lookup_track_metadata(row["title"], row.get("channelTitle", ""))
             if metadata.get("albumArt") and not art_cache.get(cache_key):
                 art_cache[cache_key] = metadata["albumArt"]
@@ -461,7 +473,7 @@ def build_chart(candidates: list[dict], history: dict, today: date) -> dict:
 
     return {
         "service": "MUSE",
-        "version": "1.08",
+        "version": "1.10",
         "chartName": "MUSE KOREA TOP 50",
         "updatedAt": datetime.now(KST).isoformat(timespec="seconds"),
         "region": "KR",
