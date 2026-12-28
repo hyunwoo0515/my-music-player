@@ -27,6 +27,17 @@ from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
 API_URL = "https://youtube.googleapis.com/youtube/v3/videos"
+SEARCH_API_URL = "https://youtube.googleapis.com/youtube/v3/search"
+
+# Additional discovery queries. Each search.list request uses 100 quota units.
+SEARCH_QUERIES = [
+    "한국 가요 공식 뮤직비디오",
+    "한국 발라드 공식 뮤직비디오",
+    "한국 힙합 공식 뮤직비디오",
+    "한국 밴드 공식 뮤직비디오",
+    "한국 아이돌 공식 뮤직비디오",
+    "한국 드라마 OST 공식 음원",
+]
 ROOT = Path(__file__).resolve().parent
 HISTORY_PATH = ROOT / "data" / "history.json"
 CHART_PATH = ROOT / "chart.json"
@@ -69,6 +80,61 @@ def api_get(params: dict) -> dict:
     except URLError as exc:
         raise RuntimeError(f"Network error calling YouTube API: {exc}") from exc
 
+def search_candidate_ids(api_key: str) -> list[str]:
+    """Discover additional Korean music-video candidates across genres."""
+    found: list[str] = []
+    seen: set[str] = set()
+
+    for term in SEARCH_QUERIES:
+        params = {
+            "part": "snippet",
+            "q": term,
+            "type": "video",
+            "order": "viewCount",
+            "regionCode": "KR",
+            "relevanceLanguage": "ko",
+            "videoCategoryId": "10",
+            "maxResults": "50",
+            "key": api_key,
+        }
+        try:
+            req = Request(
+                f"{SEARCH_API_URL}?{urlencode(params)}",
+                headers={"Accept": "application/json", "User-Agent": "MUSE-Chart-Collector/1.0"},
+            )
+            with urlopen(req, timeout=30) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            for item in payload.get("items", []):
+                video_id = (item.get("id") or {}).get("videoId")
+                if video_id and video_id not in seen:
+                    seen.add(video_id)
+                    found.append(video_id)
+        except (HTTPError, URLError, TimeoutError, json.JSONDecodeError, OSError) as exc:
+            # Keep the original mostPopular source usable if one discovery query fails.
+            print(f"WARNING: Additional search failed for '{term}': {exc}", file=sys.stderr)
+        time.sleep(0.15)
+
+    return found
+
+
+def get_video_details(api_key: str, video_ids: list[str]) -> list[dict]:
+    """Fetch full metadata for search-discovered videos in batches of 50."""
+    videos: list[dict] = []
+    for start in range(0, len(video_ids), 50):
+        batch = video_ids[start:start + 50]
+        if not batch:
+            continue
+        params = {
+            "part": "snippet,statistics,contentDetails",
+            "id": ",".join(batch),
+            "maxResults": str(len(batch)),
+            "key": api_key,
+        }
+        videos.extend(api_get(params).get("items", []))
+        time.sleep(0.15)
+    return videos
+
+
 def parse_duration(value: str) -> int:
     match = re.fullmatch(r"PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", value or "")
     if not match:
@@ -77,6 +143,7 @@ def parse_duration(value: str) -> int:
     return hours * 3600 + minutes * 60 + seconds
 
 def get_candidates(api_key: str) -> list[dict]:
+    # Source 1: YouTube Korea Music-category mostPopular feed.
     videos: list[dict] = []
     page_token = None
     for _ in range(MAX_PAGES):
@@ -97,8 +164,26 @@ def get_candidates(api_key: str) -> list[dict]:
             break
         time.sleep(0.15)
 
+    # Source 2: broader genre/format searches, then fetch complete video details.
+    search_ids = search_candidate_ids(api_key)
+    existing_ids = {item.get("id") for item in videos}
+    extra_ids = [video_id for video_id in search_ids if video_id not in existing_ids]
+    if extra_ids:
+        videos.extend(get_video_details(api_key, extra_ids))
+
+    print(
+        f"Candidate sources: mostPopular={len(existing_ids)}, "
+        f"additional search IDs={len(extra_ids)}"
+    )
+
     results = []
+    seen_video_ids = set()
     for item in videos:
+        video_id = item.get("id")
+        if not video_id or video_id in seen_video_ids:
+            continue
+        seen_video_ids.add(video_id)
+
         snippet = item.get("snippet", {})
         stats = item.get("statistics", {})
         details = item.get("contentDetails", {})
@@ -113,21 +198,19 @@ def get_candidates(api_key: str) -> list[dict]:
         if any(term.lower() in searchable for term in EXCLUDE_TERMS):
             continue
 
-        # The category and text filters narrow candidates but do not prove
-        # that the uploader owns the recording or that the video is official.
         try:
             views = int(stats.get("viewCount", 0))
         except (TypeError, ValueError):
             views = 0
 
         results.append({
-            "videoId": item.get("id"),
+            "videoId": video_id,
             "title": title,
             "channelTitle": snippet.get("channelTitle", ""),
             "publishedAt": snippet.get("publishedAt", ""),
             "durationSeconds": parse_duration(details.get("duration", "")),
             "viewCount": views,
-            "url": f"https://www.youtube.com/watch?v={item.get('id')}",
+            "url": f"https://www.youtube.com/watch?v={video_id}",
         })
     return results
 
@@ -294,12 +377,17 @@ def build_chart(candidates: list[dict], history: dict, today: date) -> dict:
         "scoreWeights": {"views7d": 70, "views30d": 30},
         "historyDaysRequired": 30,
         "candidateCount": len(candidates),
+        "candidateSources": {
+            "mostPopular": "YouTube Korea Music mostPopular",
+            "genreSearchQueries": SEARCH_QUERIES,
+        },
         "eligibleCount": len(eligible),
         "chartCount": len(unique),
         "note": (
             "초기에는 누적 조회수, 이후 7일 증가량, 30일 기록이 쌓이면 7일 70%+30일 30%를 사용합니다. "
             "앨범 커버는 Apple/iTunes 검색 결과의 추정 매칭이며 찾지 못하면 표시하지 않습니다. "
-            "후보 범위·공식 업로더 판별·동일 곡 판별에는 한계가 있습니다."
+            "후보는 한국 음악 인기 영상과 장르별 검색으로 수집하지만, 공식 업로더 판별·동일 곡 판별에는 한계가 있습니다. "
+"새로 발견한 영상은 7일 기록이 쌓여야 주간 증가량 순위에 반영됩니다."
         ),
         "items": unique,
     }
@@ -314,6 +402,7 @@ def main() -> int:
     print(f"Collecting Korea music candidates for {today.isoformat()}...")
     candidates = get_candidates(api_key)
     print(f"Received {len(candidates)} candidates after basic filters.")
+    print(f"Additional search queries: {len(SEARCH_QUERIES)} (up to 600 search quota units/day).")
 
     history = load_history()
     record_snapshots(candidates, history, today)
