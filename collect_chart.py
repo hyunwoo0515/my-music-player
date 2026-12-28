@@ -154,6 +154,51 @@ def parse_duration(value: str) -> int:
     hours, minutes, seconds = (int(x or 0) for x in match.groups())
     return hours * 3600 + minutes * 60 + seconds
 
+def remove_bulk_producer_content(items: list[dict]) -> list[dict]:
+    """Remove obvious repeated-format batches from a single uploader.
+
+    This deliberately uses conservative signals: a channel must contribute at
+    least six candidates and at least 70% must repeat the same distinctive
+    title phrase. It does not treat AI-assisted music itself as disqualifying.
+    """
+    by_channel: dict[str, list[dict]] = {}
+    for item in items:
+        channel_id = item.get("channelId") or ""
+        if channel_id:
+            by_channel.setdefault(channel_id, []).append(item)
+
+    blocked: set[str] = set()
+    for channel_id, channel_items in by_channel.items():
+        if len(channel_items) < 6:
+            continue
+
+        phrase_counts: dict[str, int] = {}
+        for item in channel_items:
+            title = (item.get("title") or "").lower()
+            # Look for distinctive repeated series labels, not generic words
+            # such as "official", "music", or "video".
+            tokens = re.findall(r"[0-9a-z가-힣]+", title)
+            for size in (2, 3):
+                for start in range(max(0, len(tokens) - size + 1)):
+                    phrase = " ".join(tokens[start:start + size])
+                    if len(phrase.replace(" ", "")) >= 5:
+                        phrase_counts[phrase] = phrase_counts.get(phrase, 0) + 1
+
+        if not phrase_counts:
+            continue
+        phrase, count = max(phrase_counts.items(), key=lambda pair: pair[1])
+        if count >= 6 and count / len(channel_items) >= 0.70:
+            blocked.add(channel_id)
+            print(
+                f"FILTER: channel {channel_id} removed; repeated title pattern "
+                f"'{phrase}' appears in {count}/{len(channel_items)} candidates."
+            )
+
+    if not blocked:
+        return items
+    return [item for item in items if item.get("channelId") not in blocked]
+
+
 def get_candidates(api_key: str) -> list[dict]:
     # Source 1: YouTube Korea Music-category mostPopular feed.
     videos: list[dict] = []
@@ -220,11 +265,15 @@ def get_candidates(api_key: str) -> list[dict]:
             "videoId": video_id,
             "title": title,
             "channelTitle": snippet.get("channelTitle", ""),
+            "channelId": snippet.get("channelId", ""),
             "publishedAt": snippet.get("publishedAt", ""),
             "durationSeconds": parse_duration(details.get("duration", "")),
             "viewCount": views,
             "url": f"https://www.youtube.com/watch?v={video_id}",
         })
+    before_bulk_filter = len(results)
+    results = remove_bulk_producer_content(results)
+    print(f"Bulk-producer filter removed {before_bulk_filter - len(results)} candidates.")
     return results
 
 def load_history() -> dict:
@@ -473,7 +522,7 @@ def build_chart(candidates: list[dict], history: dict, today: date) -> dict:
 
     return {
         "service": "MUSE",
-        "version": "1.10",
+        "version": "1.11",
         "chartName": "MUSE KOREA TOP 50",
         "updatedAt": datetime.now(KST).isoformat(timespec="seconds"),
         "region": "KR",
@@ -487,13 +536,16 @@ def build_chart(candidates: list[dict], history: dict, today: date) -> dict:
         "candidateSources": {
             "mostPopular": "YouTube Korea Music mostPopular",
             "genreSearchQueries": SEARCH_QUERIES,
+            "bulkProducerFilter": "6+ candidates from one channel and 70%+ share a repeated distinctive title phrase",
         },
         "eligibleCount": len(eligible),
         "chartCount": len(unique),
         "note": (
             "초기에는 누적 조회수, 이후 7일 증가량, 30일 기록이 쌓이면 7일 70%+30일 30%를 사용합니다. "
             "앨범 커버는 Apple/iTunes 검색 결과의 추정 매칭이며 찾지 못하면 표시하지 않습니다. "
-            "후보는 한국 음악 인기 영상과 장르별 검색으로 수집하며, 모음집·방송 무대·팬캠 등은 제목과 설명의 제외어로 걸러냅니다. ""공식 업로더 판별과 동일 곡 판별에는 여전히 한계가 있습니다. "
+            "후보는 한국 음악 인기 영상과 장르별 검색으로 수집하며, 모음집·방송 무대·팬캠 등은 제목의 제외어로 걸러냅니다. "
+            "한 채널에서 유사한 제목의 콘텐츠를 대량 생산하는 패턴도 보수적으로 제외합니다. "
+            "공식 업로더 판별과 동일 곡 판별에는 여전히 한계가 있습니다. "
 "새로 발견한 영상은 7일 기록이 쌓여야 주간 증가량 순위에 반영됩니다."
         ),
         "items": unique,
